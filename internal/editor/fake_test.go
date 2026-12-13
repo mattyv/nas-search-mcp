@@ -295,3 +295,7 @@ func (f *fakeStore) UnclassifiedEvents(context.Context, []string, int) ([]memory
 func (f *fakeStore) MarkClassified(context.Context, []string, string) error { return nil }
 
 var _ memoryapi.Store = (*fakeStore)(nil)
+
+func (*fakeStore) Hunch(context.Context, []string, memoryapi.HunchRequest) (memoryapi.HunchResult, error) {
+	panic("unexpected Hunch call from editor")
+}

@@ -885,3 +885,13 @@ The main service polls the vacuum broker every 30 seconds and pushes a notice to
 The topic name is the only secret, so the server refuses topics shorter than 16 characters. Notices go through the public ntfy.sh unless `NAS_VACUUM_NTFY_URL` points at a self-hosted server. Notifications are off unless a topic is set.
 
 Evidence: core expect-tests, Go tests for the notifier (sends exactly three notices across a scripted day, nothing when the vacuum is unreachable), the ntfy sender (title header, body, topic validation) and startup configuration were each red before implementation.
+
+## D063 — Keep Hunch components in the optional shared memory service
+
+**Status** Accepted for implementation. Mobile discovery and target-device performance remain unvalidated.
+
+Reuse the existing authenticated MCP connection, exact memory scopes, SQLite backup and private socket. Assistants can resume a problem from a small component without loading a transcript. Add tables for revisions, heads and dependencies so earlier releases can open the same database. Hunch records stay outside automatic context and approval flows. They accumulate until a retention feature is added. Existing notes controls do not erase them.
+
+The store rejects conflicting writes and dependency cycles. It marks downstream results stale in the same transaction. Binary evidence uses a stable batch ID and a uniform Beta prior. Bounded binary experiment planning runs in the search process on a consistent pair of saved inputs. Fixed-point arithmetic makes comparisons deterministic on the 64-bit target at the cost of rounding very small differences.
+
+Dafny verifies count properties, minimum selection and the worst-case endpoint rule. JSON conversion, graph updates in SQLite, floating-point entropy and client transport rely on adapter tests. See the Hunch tests in internal/memory, internal/memoryapi, internal/hunch and cmd/nas-search.

@@ -3,6 +3,18 @@ include "../core/Core.dfy"
 module CoreTests {
   import opened C = Core
   method Main() {
+    expect HunchRate(2, 1, 1, 2) == (4,4,true);
+    expect !HunchRate(0, 0, -1, 2).2;
+    expect !HunchRate(0, 0, 0, 0).2;
+    expect HunchRetry(3, 1, 3, 1, "log", "log");
+    expect !HunchRetry(3, 1, 3, 1, "log", "other");
+    expect !HunchInput(1,1,true) && !HunchInput(1,2,false);
+    expect !HunchKind("rate", "save");
+    var winner := HunchBest([9,4,7,4]);
+    expect winner == 1;
+    expect HunchRisk(10,0,0,5000,8000,true) == 80000;
+    expect HunchRisk(0,10,1000,5000,8000,true) == 90000;
+    expect !HunchWorth(0) && !HunchBounds(1,0,3);
     expect !ValidRelative("");
     expect !ValidRelative("/etc/passwd");
     expect !ValidRelative("a/../b");

@@ -179,7 +179,8 @@ func withRoutes(base http.Handler, routes map[string]http.Handler) http.Handler 
 // queuing behind searches.
 func memoryTool(name string) bool {
 	switch name {
-	case "context_open", "journal_append", "journal_search", "checkpoint_save", "memory_search", "memory_correct", "memory_forget":
+	case "context_open", "journal_append", "journal_search", "checkpoint_save", "memory_search", "memory_correct", "memory_forget",
+		"hunch_save", "hunch_recall", "hunch_history", "hunch_search", "hunch_observe", "hunch_investigate":
 		return true
 	}
 	return false

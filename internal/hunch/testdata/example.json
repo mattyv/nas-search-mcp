@@ -1,0 +1,9 @@
+{
+  "status":"open",
+  "hypotheses":[
+    {"id":"cache","status":"active","posterior":0.45},
+    {"id":"runner","status":"active","posterior":0.40},
+    {"id":"vendor","status":"active","posterior":0.10},
+    {"id":"other","status":"active","posterior":0.05}
+  ]
+}
