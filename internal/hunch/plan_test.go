@@ -130,3 +130,36 @@ func TestNormalizeAndBreakTies(t *testing.T) {
 		t.Fatal(string(out.Plan))
 	}
 }
+
+func TestPlannerFieldErrors(t *testing.T) {
+	for _, tc := range []struct {
+		index    int
+		from, to string
+		want     []string
+	}{
+		{0, `"posterior":0.45`, `"weight":0.45`, []string{"snapshot.hypotheses[0].posterior", "weight"}},
+		{0, `"status":"active",`, "", []string{"snapshot.hypotheses[0].status"}},
+		{0, "0.40", `"unknown"`, []string{"snapshot.hypotheses[1].posterior"}},
+		{0, `"hypotheses":`, `"hypotheses":{},"wrong":`, []string{"snapshot.hypotheses", "array"}},
+		{0, "runner", "cache", []string{"snapshot.hypotheses[1].id", "duplicate"}},
+		{0, "0.40", "0.35", []string{"snapshot.hypotheses", "sum"}},
+		{1, `"loss":`, `"loss":[],"wrong":`, []string{"design.loss", "object", "array"}},
+		{1, `"tests":`, `"tests":[],"wrong":`, []string{"design.tests", "object", "array"}},
+		{1, `"vendor":100,`, "", []string{`design.loss["local triage"]["vendor"]`}},
+		{1, `"vendor":100`, `"vendor":"100"`, []string{`design.loss["local triage"]["vendor"]`}},
+		{1, `"cost":1`, `"cost":null`, []string{`design.tests["Cache replay fails"].cost`}},
+		{1, `"yes":`, `"yes":[],"wrong":`, []string{`design.tests["Cache replay fails"].yes`, "object"}},
+		{1, "[0.95,0.99,1]", "0.95", []string{`design.tests["Cache replay fails"].yes["cache"]`, "[low, central, high]"}},
+		{1, "0.95,0.99,1", "0.95,null,1", []string{`design.tests["Cache replay fails"].yes["cache"][1]`}},
+	} {
+		in := sample(t)
+		data := &in.Items[tc.index].Data
+		*data = []byte(strings.Replace(string(*data), tc.from, tc.to, 1))
+		_, err := Investigate(in)
+		for _, want := range tc.want {
+			if !errors.Is(err, memoryapi.ErrInvalid) || !strings.Contains(err.Error(), want) {
+				t.Errorf("replace %q with %q: expected %q, got %v", tc.from, tc.to, want, err)
+			}
+		}
+	}
+}

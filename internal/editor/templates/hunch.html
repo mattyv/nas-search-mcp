@@ -1,0 +1,64 @@
+{{define "hunch"}}{{template "head" .}}
+<section id="hunch">
+<header class="h-top">
+  <div><small>NAS Memory</small><h1>Hunch</h1></div>
+  <form id="scope-form"><label for="scope">Memory scope</label><div class="row"><input id="scope" list="roots" required maxlength="160" value="{{.Data.Scope}}" autocomplete="off"><button class="secondary">Open</button></div></form>
+  <datalist id="roots">{{range .Data.Roots}}<option value="{{.}}"></option>{{end}}</datalist>
+</header>
+<nav class="h-tabs" aria-label="Hunch sections">
+  <button data-tab="records" aria-pressed="true">Components</button>
+  <button data-tab="planner" aria-pressed="false">Experiments</button>
+  <button data-tab="diagnostics" aria-pressed="false">Diagnostics</button>
+</nav>
+<p id="h-alert" class="notice error" role="alert" hidden></p>
+<p id="h-status" class="muted" role="status"></p>
+<noscript>Enable JavaScript to explore Hunch records.</noscript>
+<section id="records">
+  <div class="h-grid">
+    <aside>
+      <form id="filter">
+        <label for="query">Search keys and summaries</label>
+        <div class="row"><input id="query" type="search" placeholder="e.g. smoketest/" maxlength="400"><button>Find</button></div>
+        <label class="h-check"><input type="checkbox" id="stale">Stale only</label>
+      </form>
+      <div id="h-list" aria-live="polite"></div>
+      <div class="pager"><button class="secondary" id="prev">Previous</button><button class="secondary" id="next">Next</button></div>
+    </aside>
+    <article id="detail" tabindex="-1"><h2>Evidence and history</h2><p>Choose a component to review its sources and linked conclusions.</p></article>
+  </div>
+</section>
+<section id="planner" hidden>
+  <h2>Compare experiments</h2>
+  <p>Start from two saved components or try the deployment example. A simulation never changes your saved evidence.</p>
+  <form id="pair" class="card">
+    <div class="h-pair">
+      <label>Snapshot key<input id="snapshot-key" required list="keys" placeholder="case/snapshot"></label>
+      <label>Design key<input id="design-key" required list="keys" placeholder="case/design"></label>
+    </div>
+    <datalist id="keys"></datalist>
+    <button>Compare saved inputs</button><button type="button" class="secondary" id="example">Try example</button>
+  </form>
+  <div id="comparison" aria-live="polite"></div>
+  <form id="simulate" hidden>
+    <h2>What if?</h2>
+    <p class="muted">Change probabilities, losses or costs. Active probabilities must sum to one. Each forecast uses [low, central, high].</p>
+    <div id="costs" class="h-pair"></div>
+    <details><summary>Edit the full model</summary>
+      <div class="h-pair">
+        <label>Snapshot<textarea id="snapshot" rows="12" spellcheck="false"></textarea></label>
+        <label>Design<textarea id="design" rows="12" spellcheck="false"></textarea></label>
+      </div>
+    </details>
+    <button>Run simulation</button><button class="secondary" type="button" id="reset">Reset inputs</button>
+    <div id="scenario" aria-live="polite"></div>
+  </form>
+</section>
+<section id="diagnostics" hidden>
+  <h2>Planner self-test</h2>
+  <p>Check the vendor probe and cache replay against known results. This runs entirely in memory and leaves no test records.</p>
+  <button id="test">Run self-test</button>
+  <div id="report" aria-live="polite"></div>
+  <details id="schema"><summary>JSON schemas and examples</summary><pre></pre></details>
+</section>
+</section>
+{{template "foot" .}}{{end}}

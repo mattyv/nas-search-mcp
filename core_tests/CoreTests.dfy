@@ -3,6 +3,18 @@ include "../core/Core.dfy"
 module CoreTests {
   import opened C = Core
   method Main() {
+    expect HunchScratch("scratch/demo") && !HunchScratch("smoketest/demo");
+    expect !HunchLink(true,false) && !HunchLink(false,true) && HunchLink(false,false);
+    expect !HunchEphemeral("scratch/old",1,false);
+    expect HunchExpired("scratch/x",86400000) && !HunchExpired("x",86400001);
+    expect !HunchConfirm("a","") && HunchConfirm("a","a");
+    expect HunchDelete(1,1,0) && !HunchDelete(1,1,1);
+    expect HunchBatchSize(12) && !HunchBatchSize(13);
+    expect !HunchSocketOp("delete") && !HunchSocketOp("edit") && !HunchBatchOp("edit");
+    expect HunchOrigin(false,false,true) == "derived" && !HunchVerified("save",true);
+    expect HunchSelfTest("Vendor probe fails",6740,4225,-1000,-1000,346,780);
+    expect HunchExampleAction("local triage",11000,10000,"local triage","local triage");
+    expect !HunchExampleAction("local triage",11000,10000,"vendor escalation","local triage");
     expect HunchRate(2, 1, 1, 2) == (4,4,true);
     expect !HunchRate(0, 0, -1, 2).2;
     expect !HunchRate(0, 0, 0, 0).2;

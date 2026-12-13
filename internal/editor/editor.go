@@ -145,6 +145,8 @@ func (s *server) loadAssets() error {
 
 func (s *server) routes() {
 	m := http.NewServeMux()
+	m.HandleFunc("GET /hunch", s.hunchPage)
+	m.HandleFunc("POST /hunch/{action}", s.hunchAction)
 	m.HandleFunc("GET /{$}", s.projects)
 	m.HandleFunc("GET /p/{project}", s.project)
 	m.HandleFunc("GET /p/{project}/checkpoint", s.checkpointForm)
@@ -202,7 +204,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			plain(w, http.StatusUnsupportedMediaType, "Unsupported content type.")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		limit := int64(maxBody)
+		if strings.HasPrefix(r.URL.Path, "/hunch/") {
+			limit = 256 << 10
+		} // Two 64 KiB components plus JSON overhead.
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 	}
 	s.mux.ServeHTTP(w, r)
 }

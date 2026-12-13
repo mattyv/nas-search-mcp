@@ -1301,4 +1301,51 @@ module Core {
       i := i+1;
     }
   }
+
+  predicate HunchBatchSize(n:int) { 1 <= n <= 12 }
+  predicate HunchBatchOp(op:string) { op in {"save","observe"} }
+  predicate HunchSocketOp(op:string)
+    ensures HunchSocketOp(op) ==> op !in {"delete","edit","detail"}
+  { HunchBatchOp(op) || op in {"batch","search","recall","history","investigate"} }
+
+  predicate HunchScratch(key:string) { "scratch/" <= key }
+  predicate HunchLink(childTemporary:bool,parentTemporary:bool)
+    ensures HunchLink(childTemporary,parentTemporary) ==> !childTemporary && !parentTemporary
+  { !childTemporary && !parentTemporary }
+
+  predicate HunchConfirm(key:string,typed:string)
+    ensures HunchConfirm(key,typed) ==> key == typed && key != ""
+  { key != "" && key == typed }
+
+  predicate HunchEphemeral(key:string,version:int,flagged:bool)
+    ensures version > 0 && !flagged ==> !HunchEphemeral(key,version,flagged)
+  { HunchScratch(key) && (version == 0 || flagged) }
+
+  function HunchExpiryMS(updated:int):int
+    ensures HunchExpiryMS(updated) - updated == 86400000
+  { updated + 86400000 }
+
+  predicate HunchExpired(key:string,age:int)
+    ensures HunchExpired(key,age) ==> HunchScratch(key) && age >= 86400000
+  { HunchScratch(key) && age >= HunchExpiryMS(0) }
+
+  predicate HunchVerified(op:string,requested:bool)
+    ensures HunchVerified(op,requested) ==> !HunchSocketOp(op)
+  { op == "edit" && requested }
+
+  function HunchOrigin(verified:bool, rate:bool, derived:bool):string
+    ensures (HunchOrigin(verified,rate,derived) == "verified") == verified
+  { if verified then "verified" else if rate then "observed" else if derived then "derived" else "assumed" }
+
+  predicate HunchDelete(expected:int,current:int,children:int)
+    ensures HunchDelete(expected,current,children) ==> current > 0 && expected == current && children == 0
+  { expected == current && current > 0 && children == 0 }
+
+  predicate HunchExampleAction(action:string, loss:int, perfect:int, yes:string, no:string)
+    ensures HunchExampleAction(action,loss,perfect,yes,no) ==> yes == action && no == action
+  { action == "local triage" && loss == 11000 && perfect == 10000 && yes == action && no == action }
+
+  predicate HunchSelfTest(name:string, vc:int, vr:int, cc:int, cr:int, vb:int, cb:int)
+    ensures HunchSelfTest(name,vc,vr,cc,cr,vb,cb) ==> cb > vb && cr < 0 && vr > 0
+  { name == "Vendor probe fails" && vc == 6740 && vr == 4225 && cc == -1000 && cr == -1000 && cb == 780 && vb == 346 }
 }

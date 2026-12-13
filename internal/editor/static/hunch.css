@@ -1,0 +1,47 @@
+main:has(#hunch) { max-width: 68rem; }
+#hunch { --soft: color-mix(in srgb, var(--accent) 9%,var(--card)); overflow-wrap: anywhere; }
+#hunch small { font-size:.78rem; font-weight:650; color:var(--muted); }
+.h-top, .h-line { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.h-top h1 { font-size:2rem; margin:0; letter-spacing:-.04em; }
+#hunch label { font-size:.9rem; margin:4px 0; }
+#hunch input { padding:9px; min-width:0; }
+#hunch .row { flex-wrap:nowrap; gap:6px; }
+#hunch .row input { flex:1; }
+#hunch button { margin:4px 4px 4px 0; padding:10px 14px; font-size:.9rem; }
+#hunch button:disabled { opacity:.55; cursor:default; }
+#hunch button:focus-visible, #hunch summary:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+#hunch .h-check { display:flex; gap:8px; align-items:center; min-height:36px; font-weight:500; }
+#hunch input[type=checkbox] { width:19px; height:19px; min-height:0; accent-color:var(--accent); }
+.h-tabs { display:flex; border-bottom:1px solid var(--line); margin:18px 0; }
+#hunch .h-tabs button { color:var(--muted); background:none; border:0; border-radius:0; margin:0; padding:10px; }
+#hunch .h-tabs [aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); color:var(--accent); }
+.h-grid,.h-pair,.h-links { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.8fr); gap:24px; }
+.h-grid>* { min-width:0; }
+.h-pair { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#hunch .h-item { display:block; width:100%; text-align:left; background:var(--card); color:var(--text); border:1px solid var(--line); padding:12px; margin:8px 0; }
+#hunch .h-item[aria-current=true],#hunch .h-item:hover { border-color:var(--accent); background:var(--soft); }
+.h-item strong, .h-item span { display:block; }
+.h-item small { display:block; margin:6px 0; }
+#hunch .h-item .muted { font-size:.85rem; font-weight:400; }
+#hunch .h-old { color:var(--warn-text); background:var(--warn-bg); padding:2px 6px; border-radius:5px; }
+#hunch h2 { letter-spacing:.02em; font-size:.9rem; }
+#detail:focus { outline:none; }
+#detail h2:first-child { margin-top:5px; font-size:1.3rem; text-transform:none; color:var(--text); }
+#hunch .h-result { background:var(--soft); padding:16px; border-radius:12px; margin:14px 0; }
+.h-result strong { display:block; font-size:1.35rem; }
+#hunch .h-links { grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; text-align:center; }
+#hunch .h-links button { width:100%; padding:6px; background:var(--card); color:var(--accent); overflow-wrap:anywhere; }
+#hunch pre,#hunch textarea { font: .88rem/1.5 ui-monospace,monospace; tab-size:2; }
+#hunch pre { padding:12px; background:var(--bg); max-height:25rem; overflow:auto; }
+#hunch details { border-top:1px solid var(--line); }
+#hunch progress { accent-color:var(--accent); height:12px; width:100%; }
+#hunch .h-prob { margin:6px 0 10px; font-size:.9rem; }
+#hunch .h-prob b { font-variant-numeric: tabular-nums; }
+@media(max-width:760px) {
+ .h-grid,.h-pair { display:block; }
+ .h-grid:has(#detail[data-open]) aside { display:none; }
+ #hunch .h-tabs button { padding:7px 5px; flex:1; font-size:.82rem; }
+ #hunch .h-top form { width:100%; }
+ #hunch .h-links { grid-template-columns:1fr; }
+ #hunch .h-links>span { transform:rotate(90deg); }
+}
