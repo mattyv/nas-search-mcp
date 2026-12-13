@@ -42,3 +42,12 @@ def test_verify_checks_github_identity_before_build():
     assert "GITHUB_ACTOR_ID" in check and "GITHUB_REPOSITORY_OWNER_ID" in check
     assert ".author.id" in check and ".user.id" in check
     assert ".verification" not in check
+
+
+def test_release_history_is_a_build_requirement():
+    steps = WORKFLOW['jobs']['verify']['steps']
+    index = next(i for i, step in enumerate(steps) if 'check-release.py' in step.get('run', ''))
+    assert index == 2
+    assert 'pull_request.base.sha' in steps[index]['env']['RELEASE_SHA']
+    assert 'github.sha' in steps[index]['env']['RELEASE_SHA']
+    assert '.committer.id' in steps[0]['run']

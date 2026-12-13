@@ -301,11 +301,14 @@ def test_owner_release_requires_account_and_merged_pr(monkeypatch):
     repo = {'id': 1414288455}
     pr = dict(user=owner, base=dict(ref='main', repo=repo), head=dict(repo=repo),
               merge_commit_sha=sha, merged_at='2026-12-13')
-    commit = dict(sha=sha, author=owner, parents=[{}])
+    m.HISTORY_ROOT = m.HISTORY_ANCHOR = 'd' * 40
+    commit = history_row(sha, m.HISTORY_ANCHOR)
     run = dict(id=1, head_sha=sha, head_branch='main', actor=owner, triggering_actor=owner,
                event='push', status='completed', conclusion='success', name='Verify and test')
     jobs = [dict(name=n, conclusion='success') for n in ('verify', 'publish')]
     def api(path):
+        if path.startswith('/commits?sha='):
+            return [commit, history_row(m.HISTORY_ROOT)]
         if path == '/commits/main':
             return commit
         if path == '/commits/' + sha + '/pulls':
@@ -327,3 +330,53 @@ def test_owner_release_requires_account_and_merged_pr(monkeypatch):
             patch.setitem(obj, key, value)
             with pytest.raises(ValueError):
                 m.resolve_verified_main()
+
+
+def history_row(sha, *parents, author=2927241, committer=2927241):
+    return dict(sha=sha, author={'id': author}, committer={'id': committer},
+                parents=[{'sha': p} for p in parents])
+
+
+def test_complete_unsigned_history_and_pagination():
+    m = module()
+    ids = ['%040x' % i for i in range(101)]
+    m.HISTORY_ROOT, m.HISTORY_ANCHOR = ids[-1], ids[4]
+    rows = [history_row(sha, *ids[i+1:i+2]) for i, sha in enumerate(ids)]
+    rows[0]['committer']['id'] = 19864447
+    def page(path):
+        assert path.startswith('/commits?sha=' + ids[0] + '&per_page=100&page=')
+        return rows[:100] if path.endswith('=1') else rows[100:]
+    assert m.check_history(page, ids[0]) == 101
+    rows[-1]['author'] = None
+    with pytest.raises(ValueError):
+        m.check_history(page, ids[0])
+
+
+def test_release_rejects_missing_duplicate_and_untrusted_history():
+    m = module()
+    a, b, c, d = [x * 40 for x in 'abcd']
+    m.HISTORY_ROOT, m.HISTORY_ANCHOR = d, b
+    tip, base, side, root = history_row(a, b), history_row(b, c, d), history_row(c, d), history_row(d)
+    for rows in [
+        [], [tip, base, root], [tip, base, side, root, root],
+        [tip, base, dict(side, author=None), root],
+        [tip, base, dict(side, committer={'id': 1}), root],
+        [tip, base, dict(side, parents=None), root],
+        [tip, base, dict(side, author={'id': 81847}, committer={'id': 81847}), root],
+        [history_row(a, d), root], [tip, base, side, root, history_row('e'*40)],
+        [history_row(a, b, c), base, side, root]
+    ]:
+        with pytest.raises(ValueError):
+            m.check_history(lambda _: rows, a)
+    assert m.check_history(lambda _: [tip, base, side, root], a) == 4
+
+
+def test_historical_exception_is_exact_and_only_in_history():
+    m = module()
+    legacy = '033728cd01e7941cdfb7c991d65e9fb316c1d29e'
+    m.HISTORY_ROOT = m.HISTORY_ANCHOR = legacy
+    row = history_row(legacy, author=81847, committer=81847)
+    assert not m.owner_commit(row)
+    assert m.check_history(lambda _: [row], legacy) == 1
+    with pytest.raises(ValueError):
+        m.check_history(lambda _: [dict(row, author=None)], legacy)

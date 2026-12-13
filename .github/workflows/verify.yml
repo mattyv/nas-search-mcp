@@ -25,7 +25,8 @@ jobs:
             gh api --paginate --jq '.[]' "repos/$GITHUB_REPOSITORY/pulls/$number/commits?per_page=100" |
               jq -se --slurpfile event "$GITHUB_EVENT_PATH" --argjson owner "$owner" '
                 length > 0 and length == $event[0].pull_request.commits and
-                .[-1].sha == $event[0].pull_request.head.sha and all(.[]; .author.id == $owner)'
+                .[-1].sha == $event[0].pull_request.head.sha and all(.[]; .author.id == $owner
+                and (.committer.id == $owner or .committer.id == 19864447))'
           else
             gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" |
               jq -e --argjson owner "$owner" --slurpfile event "$GITHUB_EVENT_PATH" '
@@ -38,6 +39,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Check release history and original PR commits
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: python3 -I scripts/check-release.py "$RELEASE_SHA"
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.25.x'
