@@ -205,3 +205,8 @@ func (f *fakeMemoryStore) forgottenList() []string {
 	defer f.mu.Unlock()
 	return append([]string(nil), f.forgotten...)
 }
+
+// Hunch tool behavior is exercised through the real memory socket in hunch_tools_test.go.
+func (f *fakeMemoryStore) Hunch(context.Context, []string, memoryapi.HunchRequest) (memoryapi.HunchResult, error) {
+	return memoryapi.HunchResult{}, memoryapi.ErrNotFound
+}

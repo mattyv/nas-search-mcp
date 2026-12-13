@@ -107,7 +107,7 @@ func Open(cfg Config) (*Store, error) {
 			return nil, fmt.Errorf("memory: %s: %w", p, err)
 		}
 	}
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + hunchSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("memory: create tables: %w", err)
 	}

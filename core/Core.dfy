@@ -1242,4 +1242,63 @@ module Core {
     requires VacuumSettingNeedsRoom(name) && room !in known
     ensures !ValidVacuumSetting(name, value, room, known)
   {}
+
+  // Hunch uses additive sufficient statistics with a uniform Beta prior.
+  function HunchRate(s:int, f:int, ds:int, df:int): (int,int,bool)
+    ensures HunchRate(s,f,ds,df).2 ==>
+      HunchRate(s,f,ds,df).0 >= 1 && HunchRate(s,f,ds,df).1 >= 1 &&
+      HunchRate(s,f,ds,df).0 + HunchRate(s,f,ds,df).1 == s+f+ds+df+2
+    ensures ds+df <= 0 ==> !HunchRate(s,f,ds,df).2
+  {
+    if 0 <= s && 0 <= f && 0 <= ds && 0 <= df && ds+df > 0 && s+f+ds+df <= 1000000000000
+    then (s+ds+1, f+df+1, true) else (0,0,false)
+  }
+
+  predicate HunchRetry(s:int,f:int,ds:int,df:int,source:string,original:string) {
+    s == ds && f == df && source == original
+  }
+  predicate HunchInput(used:int,latest:int,stale:bool) {
+    !stale && used == latest && used > 0
+  }
+  predicate HunchKind(kind:string,op:string) {
+    (op == "save" && kind in {"","component"}) ||
+    (op == "observe" && kind in {"","rate"})
+  }
+  predicate HunchActive(status:string) { status == "active" }
+  predicate HunchOpen(status:string) { status == "open" }
+  predicate HunchWorth(net:int) { net > 0 }
+  predicate HunchBounds(lo:int,mid:int,hi:int) { 0 <= lo <= mid <= hi <= 10000 }
+
+  // Probability units are basis points. Maximize linear loss over the interval.
+  function HunchRisk(y:int,n:int,lo:int,mid:int,hi:int,worst:bool): int
+    ensures worst && HunchBounds(lo,mid,hi) ==>
+      HunchRisk(y,n,lo,mid,hi,worst) >= n*10000 + mid*(y-n)
+  {
+    var q := if !worst then mid else if y > n then hi else lo;
+    n*10000 + q*(y-n)
+  }
+
+  lemma HunchWorstDominates(y:int,n:int,lo:int,mid:int,hi:int,q:int)
+    requires lo <= q <= hi
+    ensures HunchRisk(y,n,lo,mid,hi,true) >= n*10000 + q*(y-n)
+  {}
+
+  method HunchBest(values:seq<int>) returns (best:int)
+    ensures |values| == 0 ==> best == -1
+    ensures |values| > 0 ==> (0 <= best < |values| &&
+      (forall i | 0 <= i < |values| :: values[best] <= values[i]) &&
+      (forall i | 0 <= i < best :: values[best] < values[i]))
+  {
+    if |values| == 0 { return -1; }
+    best := 0;
+    var i := 1;
+    while i < |values|
+      invariant 0 <= best < i <= |values|
+      invariant forall j | 0 <= j < i :: values[best] <= values[j]
+      invariant forall j | 0 <= j < best :: values[best] < values[j]
+    {
+      if values[i] < values[best] { best := i; }
+      i := i+1;
+    }
+  }
 }

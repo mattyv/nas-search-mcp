@@ -155,6 +155,8 @@ type ProjectSummary struct {
 // Every method takes the caller's permitted scope roots; the store enforces
 // policy.ScopeVisible on reads and requires written scopes to lie within roots.
 type Store interface {
+	Hunch(ctx context.Context, roots []string, r HunchRequest) (HunchResult, error)
+
 	// AppendEvent is idempotent on IdempotencyKey: a repeat returns the stored event and false.
 	AppendEvent(ctx context.Context, roots []string, e Event) (Event, bool, error)
 	GetEvent(ctx context.Context, roots []string, id string) (Event, error)

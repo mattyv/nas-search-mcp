@@ -27,7 +27,7 @@ sudo sh scripts/install-nas.sh \
 
 Use a published commit whose CI passed; `latest` is deliberately rejected. Configure authorized source mounts, private data storage, and the listener address in the private `.env`, after verifying the physical paths on your NAS. Existing NAS settings take precedence. See [deployment guidance](docs/deployment.md).
 
-Optional [shared memory](docs/memory.md) lets your assistants keep and reuse notes about your projects. It is off by default.
+Optional [shared memory](docs/memory.md) lets your assistants keep and reuse notes about your projects. [Hunch](docs/memory.md#track-a-problem-with-hunch) lets them share evidence and compare experiments. Shared memory is off by default.
 
 Optional [robot vacuum control](docs/vacuum.md) lets your assistants check on and run a Dreame robot vacuum over the same connection, from home or remotely: status, parts wear, history and a map picture; cleaning rooms, zones or a spot; base-station washing, drying and emptying; and everyday settings. It is off by default.
 

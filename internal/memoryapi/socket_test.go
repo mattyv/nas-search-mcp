@@ -322,3 +322,22 @@ func TestServeSocketFileHandling(t *testing.T) {
 		t.Fatal("still serving after shutdown")
 	}
 }
+
+func TestHunchSocket(t *testing.T) {
+	c, _ := serve(t, realStore(t), []string{"personal"})
+	roots := []string{"personal"}
+	ctx := context.Background()
+	r := memoryapi.HunchRequest{Op: "observe", Scope: "personal", Key: "demo", Event: "batch1", Source: "logs", Successes: 7, Failures: 1}
+	if _, err := c.Hunch(ctx, roots, r); err != nil {
+		t.Fatal(err)
+	}
+	r = memoryapi.HunchRequest{Op: "recall", Scope: "personal", Key: "demo"}
+	got, err := c.Hunch(ctx, roots, r)
+	if err != nil || len(got.Items) != 1 || got.Items[0].Version != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	r.Scope = "work"
+	if _, err = c.Hunch(ctx, roots, r); !errors.Is(err, memoryapi.ErrScope) {
+		t.Fatalf("cross-scope read: %v", err)
+	}
+}

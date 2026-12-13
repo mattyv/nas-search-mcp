@@ -824,6 +824,68 @@ func (_static *CompanionStruct_Default___) ValidVacuumSetting(name _dafny.Sequen
 func (_static *CompanionStruct_Default___) ValidVacuumHistoryLimit(limit _dafny.Int) bool {
 	return ((_dafny.One).Cmp(limit) <= 0) && ((limit).Cmp(_dafny.IntOfInt64(20)) <= 0)
 }
+func (_static *CompanionStruct_Default___) HunchRate(s _dafny.Int, f _dafny.Int, ds _dafny.Int, df _dafny.Int) _dafny.Tuple {
+	if ((((((s).Sign() != -1) && ((f).Sign() != -1)) && ((ds).Sign() != -1)) && ((df).Sign() != -1)) && (((ds).Plus(df)).Sign() == 1)) && (((((s).Plus(f)).Plus(ds)).Plus(df)).Cmp(_dafny.IntOfInt64(1000000000000)) <= 0) {
+		return _dafny.TupleOf(((s).Plus(ds)).Plus(_dafny.One), ((f).Plus(df)).Plus(_dafny.One), true)
+	} else {
+		return _dafny.TupleOf(_dafny.Zero, _dafny.Zero, false)
+	}
+}
+func (_static *CompanionStruct_Default___) HunchRetry(s _dafny.Int, f _dafny.Int, ds _dafny.Int, df _dafny.Int, source _dafny.Sequence, original _dafny.Sequence) bool {
+	return (((s).Cmp(ds) == 0) && ((f).Cmp(df) == 0)) && (_dafny.Companion_Sequence_.Equal(source, original))
+}
+func (_static *CompanionStruct_Default___) HunchInput(used _dafny.Int, latest _dafny.Int, stale bool) bool {
+	return ((!(stale)) && ((used).Cmp(latest) == 0)) && ((used).Sign() == 1)
+}
+func (_static *CompanionStruct_Default___) HunchKind(kind _dafny.Sequence, op _dafny.Sequence) bool {
+	return ((_dafny.Companion_Sequence_.Equal(op, _dafny.UnicodeSeqOfUtf8Bytes("save"))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes(""), _dafny.UnicodeSeqOfUtf8Bytes("component"))).Contains(kind))) || ((_dafny.Companion_Sequence_.Equal(op, _dafny.UnicodeSeqOfUtf8Bytes("observe"))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes(""), _dafny.UnicodeSeqOfUtf8Bytes("rate"))).Contains(kind)))
+}
+func (_static *CompanionStruct_Default___) HunchActive(status _dafny.Sequence) bool {
+	return _dafny.Companion_Sequence_.Equal(status, _dafny.UnicodeSeqOfUtf8Bytes("active"))
+}
+func (_static *CompanionStruct_Default___) HunchOpen(status _dafny.Sequence) bool {
+	return _dafny.Companion_Sequence_.Equal(status, _dafny.UnicodeSeqOfUtf8Bytes("open"))
+}
+func (_static *CompanionStruct_Default___) HunchWorth(net _dafny.Int) bool {
+	return (net).Sign() == 1
+}
+func (_static *CompanionStruct_Default___) HunchBounds(lo _dafny.Int, mid _dafny.Int, hi _dafny.Int) bool {
+	return ((((lo).Sign() != -1) && ((lo).Cmp(mid) <= 0)) && ((mid).Cmp(hi) <= 0)) && ((hi).Cmp(_dafny.IntOfInt64(10000)) <= 0)
+}
+func (_static *CompanionStruct_Default___) HunchRisk(y _dafny.Int, n _dafny.Int, lo _dafny.Int, mid _dafny.Int, hi _dafny.Int, worst bool) _dafny.Int {
+	var _0_q _dafny.Int = (func() _dafny.Int {
+		if !(worst) {
+			return mid
+		}
+		return (func() _dafny.Int {
+			if (y).Cmp(n) > 0 {
+				return hi
+			}
+			return lo
+		})()
+	})()
+	_ = _0_q
+	return ((n).Times(_dafny.IntOfInt64(10000))).Plus((_0_q).Times((y).Minus(n)))
+}
+func (_static *CompanionStruct_Default___) HunchBest(values _dafny.Sequence) _dafny.Int {
+	var best _dafny.Int = _dafny.Zero
+	_ = best
+	if (_dafny.IntOfUint32((values).Cardinality())).Sign() == 0 {
+		best = _dafny.IntOfInt64(-1)
+		return best
+	}
+	best = _dafny.Zero
+	var _0_i _dafny.Int
+	_ = _0_i
+	_0_i = _dafny.One
+	for (_0_i).Cmp(_dafny.IntOfUint32((values).Cardinality())) < 0 {
+		if ((values).Select((_0_i).Uint32()).(_dafny.Int)).Cmp((values).Select((best).Uint32()).(_dafny.Int)) < 0 {
+			best = _0_i
+		}
+		_0_i = (_0_i).Plus(_dafny.One)
+	}
+	return best
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }

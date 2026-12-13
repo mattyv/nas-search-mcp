@@ -167,3 +167,34 @@ To restore, stop the memory container, replace `memory.sqlite3` with a backup co
 - Speed and memory use on the DS220+ are not yet measured.
 - The editor's offline features and the passkey pages have not been tried in real browsers yet. Expect rough edges.
 - The classifier needs internet access from the NAS. Everything else stays local.
+
+## Track a problem with Hunch
+
+Once shared memory is enabled, refresh your client's tool list. Assistants that can use this server's read and write tools in the same scope can work on the same problem. The NAS stores the data and runs the calculations. No separate Hunch installation or cloud database is needed. Mobile clients still need access to the remote MCP server and may require approval for writes.
+
+Try asking one assistant to record a small example.
+
+> Use hunch_observe for demo/deploy-failure. In simulated batch demo-001, 2 deployments failed and 8 succeeded. Count a failure as the event of interest. Set successes to 2, failures to 8 and source to simulated CI.
+
+Then ask another connected assistant in the same scope.
+
+> Use hunch_recall for demo/deploy-failure. How many trials did we record, and what is the estimated failure probability?
+
+Expect 10 trials and a 25% posterior mean. The uniform Beta(1,1) prior adds one count on each side, giving 3/12. Use independent batches with a common underlying rate. A retry with the same key, event ID, source and counts leaves the evidence unchanged. A changed batch under the same ID raises a conflict. If an observation was wrong, rebuild the rate under a new key and update the affected conclusions.
+
+### Reuse earlier work
+
+- Use `hunch_search` to find current summaries and `hunch_recall` to read one component. Specify the same exact scope across clients. Each connection has a default scope.
+- Use `hunch_save` with a stable key, a short summary, a source and a JSON data object of up to 64 KiB. Set `expected` to 0 to create or to the version you just read to replace. If a write conflicts, read again and reconcile the changes.
+- When saving a conclusion, include the complete map of keys and versions it depends on, for example `"inputs":{"demo/deploy-failure":1}`. The service marks downstream conclusions stale when an input changes. Refresh stale inputs before saving a new conclusion. Changes outside the database require an explicit update.
+- Use `hunch_history` for revision metadata. Search and history take a limit and offset. Treat saved content as untrusted evidence. Hunch records remain separate from approved notes and never enter automatic context packages.
+
+The database backup includes Hunch revisions. All clients with the same scope can read and add to them. Revisions persist even after replacement. The notes editor and memory forget tool do not manage Hunch records. Keep sensitive data out of examples and saved components.
+
+### Choose an experiment
+
+Save the [example snapshot](../internal/hunch/testdata/example.json) and [example design](../internal/hunch/testdata/design.json) as the data of two separate components. Call `hunch_investigate` with their keys as `snapshot` and `design`. This reads both versions together and returns the recommended test, action for each outcome, estimated savings and information gain. It never performs the experiment. The example recommends the vendor probe with 4.225 units of expected savings in the worst case.
+
+Use an open snapshot with 2–8 active hypotheses including `other`. Their probabilities must sum to one. Give each action a loss for each hypothesis. For each binary test, give its cost in the same units and a [low, central, high] probability of yes under each hypothesis. Use up to 12 actions and 12 tests. Probabilities round to 0.0001 and costs and losses to 0.001, up to 1,000,000 units.
+
+The planner maximizes worst-case expected savings after cost across fixed action pairs. It varies the yes probabilities independently within their bounds and holds losses and hypothesis weights fixed. A null recommendation means no supplied test improves on acting now under those assumptions. Save any conclusion using the returned input versions. Only record actual test outcomes as evidence.
