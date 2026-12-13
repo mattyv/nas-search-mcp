@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Memory">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
+{{if eq .Nav "hunch"}}<link rel="stylesheet" href="/static/hunch.css"><script src="/static/hunch.js" defer></script>{{end}}
 </head>
 <body>
 <div id="offline" hidden>Offline copy: this is the last version saved on your phone.</div>
@@ -28,6 +29,7 @@
 <a href="/timeline"{{if eq .Nav "timeline"}} aria-current="page"{{end}}>Timeline</a>
 <a href="/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>New</a>
 <a href="/review"{{if eq .Nav "review"}} aria-current="page"{{end}}>Review</a>
+<a href="/hunch"{{if eq .Nav "hunch"}} aria-current="page"{{end}}>Hunch</a>
 <a href="" id="refresh">Refresh</a>
 </nav>
 </body>

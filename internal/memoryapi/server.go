@@ -83,7 +83,13 @@ func method[P any, R any](fn func(ctx context.Context, roots []string, p P) (R, 
 // registered so Client keeps compiling, but ServeHTTP rejects them (policy.SocketMethodAllowed).
 func methods(s Store) map[string]handlerFunc {
 	return map[string]handlerFunc{
-		"Hunch": method(s.Hunch),
+		"Hunch": method(func(ctx context.Context, roots []string, p HunchRequest) (HunchResult, error) {
+			if !policy.HunchSocketOp(p.Op) {
+				return HunchResult{}, ErrScope
+			}
+			p.Verified = false
+			return s.Hunch(ctx, roots, p)
+		}),
 		"AppendEvent": method(func(ctx context.Context, r []string, p appendParams) (appendResult, error) {
 			p.Event.Actor = ActorAssistant
 			if !policy.AssistantMayAppendType(p.Event.Type) {

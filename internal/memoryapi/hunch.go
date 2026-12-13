@@ -8,6 +8,9 @@ import (
 
 // HunchRequest addresses one exact scope. Op is fixed by the MCP tool.
 type HunchRequest struct {
+	Verified  bool            `json:"verified,omitempty"`
+	StaleOnly bool            `json:"stale_only,omitempty"`
+	Batch     []HunchRequest  `json:"batch,omitempty"`
 	Op        string          `json:"op,omitempty"`
 	Scope     string          `json:"scope,omitempty"`
 	Key       string          `json:"key,omitempty"`
@@ -26,12 +29,16 @@ type HunchRequest struct {
 }
 
 type HunchResult struct {
-	Items     []HunchItem     `json:"items"`
-	Plan      json.RawMessage `json:"plan,omitempty"`
-	Duplicate bool            `json:"duplicate,omitempty"`
+	Dependents []string        `json:"dependents,omitempty"`
+	More       bool            `json:"more,omitempty"`
+	Items      []HunchItem     `json:"items"`
+	Plan       json.RawMessage `json:"plan,omitempty"`
+	Duplicate  bool            `json:"duplicate,omitempty"`
 }
 
 type HunchItem struct {
+	Origin    string          `json:"origin,omitempty"`
+	ExpiresAt *time.Time      `json:"expires_at,omitempty"`
 	Key       string          `json:"key,omitempty"`
 	Summary   string          `json:"summary,omitempty"`
 	Source    string          `json:"source,omitempty"`

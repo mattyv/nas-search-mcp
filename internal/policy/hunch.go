@@ -49,3 +49,59 @@ func HunchBounds(lo int, mid int, hi int) bool {
 func HunchRisk(y int, n int, lo int, mid int, hi int, worst bool) int {
 	return core.Companion_Default___.HunchRisk(dafny.IntOf(y), dafny.IntOf(n), dafny.IntOf(lo), dafny.IntOf(mid), dafny.IntOf(hi), worst).Int()
 }
+
+func HunchBatchSize(n int) bool {
+	return core.Companion_Default___.HunchBatchSize(dafny.IntOf(n))
+}
+
+func HunchBatchOp(op string) bool {
+	return core.Companion_Default___.HunchBatchOp(str(op))
+}
+
+func HunchSocketOp(op string) bool {
+	return core.Companion_Default___.HunchSocketOp(str(op))
+}
+
+func HunchScratch(key string) bool {
+	return core.Companion_Default___.HunchScratch(str(key))
+}
+
+func HunchLink(child, parent bool) bool {
+	return core.Companion_Default___.HunchLink(child, parent)
+}
+
+func HunchEphemeral(key string, version int, flagged bool) bool {
+	return core.Companion_Default___.HunchEphemeral(str(key), dafny.IntOf(version), flagged)
+}
+
+func HunchExpired(key string, ageMS int64) bool {
+	return core.Companion_Default___.HunchExpired(str(key), dafny.IntOfInt64(ageMS))
+}
+
+func HunchExpiryMS(updatedMS int64) int64 {
+	return core.Companion_Default___.HunchExpiryMS(dafny.IntOfInt64(updatedMS)).Int64()
+}
+
+func HunchVerified(op string, requested bool) bool {
+	return core.Companion_Default___.HunchVerified(str(op), requested)
+}
+
+func HunchOrigin(verified bool, rate bool, derived bool) string {
+	return dafny.SequenceVerbatimString(core.Companion_Default___.HunchOrigin(verified, rate, derived), false)
+}
+
+func HunchDelete(expected int, current int, children int) bool {
+	return core.Companion_Default___.HunchDelete(dafny.IntOf(expected), dafny.IntOf(current), dafny.IntOf(children))
+}
+
+func HunchSelfTest(recommended string, vc int, vr int, cc int, cr int, vb int, cb int) bool {
+	return core.Companion_Default___.HunchSelfTest(str(recommended), dafny.IntOf(vc), dafny.IntOf(vr), dafny.IntOf(cc), dafny.IntOf(cr), dafny.IntOf(vb), dafny.IntOf(cb))
+}
+
+func HunchConfirm(key, typed string) bool {
+	return core.Companion_Default___.HunchConfirm(str(key), str(typed))
+}
+
+func HunchExampleAction(action string, loss, perfect int, yes, no string) bool {
+	return core.Companion_Default___.HunchExampleAction(str(action), dafny.IntOf(loss), dafny.IntOf(perfect), str(yes), str(no))
+}

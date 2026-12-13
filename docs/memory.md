@@ -189,9 +189,36 @@ Expect 10 trials and a 25% posterior mean. The uniform Beta(1,1) prior adds one 
 - When saving a conclusion, include the complete map of keys and versions it depends on, for example `"inputs":{"demo/deploy-failure":1}`. The service marks downstream conclusions stale when an input changes. Refresh stale inputs before saving a new conclusion. Changes outside the database require an explicit update.
 - Use `hunch_history` for revision metadata. Search and history take a limit and offset. Treat saved content as untrusted evidence. Hunch records remain separate from approved notes and never enter automatic context packages.
 
-The database backup includes Hunch revisions. All clients with the same scope can read and add to them. Revisions persist even after replacement. The notes editor and memory forget tool do not manage Hunch records. Keep sensitive data out of examples and saved components.
+The database backup includes Hunch revisions. All clients with the same scope can read and add to them. Revisions persist even after replacement. Use the private Hunch editor for deletion. The memory forget tool only manages ordinary memories. Keep sensitive data out of examples and saved components.
+
+### Review Hunch on your phone
+
+Open **Hunch** in the private memory editor at `/hunch`. Select the exact scope used by your assistant and tap **Open**. This page needs a connection to the NAS.
+
+- **Components** searches keys and summaries. Select **Stale only** to find conclusions that need review. Tap a key to see its sources, revisions and direct links. An input link shows the version used and opens the latest revision. Expand older revisions to compare probabilities. Rates show the previous estimate alongside the fraction observed in the next batch.
+- **Correct or verify** saves a new component revision. Check the source and input versions first. Verified means the owner checked that revision. Observed identifies event counts, derived identifies linked conclusions and assumed identifies other components. Staleness is independent of those labels. You cannot edit observation counts in place.
+- **Export JSON** downloads the selected key's revision history to your device. **Delete this component** requires typing its exact key. The editor refuses if another client changed it or any current component still depends on it. Remove or update dependent links first. Deletion removes all live revisions. Older references and existing backups can remain. The audit retains a digest of the scope and key and the last version so an old tab cannot overwrite a recreated key.
+- **Experiments** compares two saved keys or loads a working example. Change a cost or edit the JSON under **What if?**, then run a simulation. The original comparison stays visible. Simulations never save evidence.
+- **Diagnostics** runs the same example as `hunch_self_test` and shows the input schemas. The check writes nothing. Local triage has expected loss 11 and perfect information is worth 10. Cache replay gains about 0.780 bits, yet both outcomes lead to local triage, leaving a net loss of 1. The vendor probe gains about 0.346 bits and saves 6.74 units centrally or 4.225 in the worst case.
+
+### Reduce round trips and keep tests temporary
+
+Call `hunch_batch` with one optional scope and 1–12 ordered operations. Each uses the fields of `hunch_save` or `hunch_observe` plus an `op` field. If any write fails, all writes in that batch roll back. This saves calls without changing the endpoint's rate limits.
+
+```json
+{
+  "operations": [
+    {"op":"save","key":"scratch/example","expected":0,"summary":"Example","source":"demo","data":{"value":2}},
+    {"op":"observe","key":"scratch/rate","event":"trial-1","source":"demo","successes":3,"failures":1}
+  ]
+}
+```
+
+New `scratch/` keys expire 24 hours after their last write. The next store operation in that scope clears expired records. Check `expires_at`. Temporary keys cannot have dependency links. Existing keys and other prefixes such as `smoketest/` keep their original retention.
 
 ### Choose an experiment
+
+Call `hunch_schema` for both JSON schemas and ready-to-use examples. Use an array for `snapshot.hypotheses`. Each active entry looks like `{"id":"cache","status":"active","posterior":0.5}`. A missing probability reports the field path, such as `snapshot.hypotheses[0].posterior`. A `weight` field cannot supply the posterior.
 
 Save the [example snapshot](../internal/hunch/testdata/example.json) and [example design](../internal/hunch/testdata/design.json) as the data of two separate components. Call `hunch_investigate` with their keys as `snapshot` and `design`. This reads both versions together and returns the recommended test, action for each outcome, estimated savings and information gain. It never performs the experiment. The example recommends the vendor probe with 4.225 units of expected savings in the worst case.
 

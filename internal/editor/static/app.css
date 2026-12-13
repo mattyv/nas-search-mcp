@@ -127,3 +127,6 @@ nav.bottom a[aria-current="page"] { color: var(--accent); font-weight: 700; }
 .pager { display: flex; justify-content: space-between; gap: 8px; }
 .filter { display: flex; gap: 8px; }
 .filter input { flex: 1; }
+@media(max-width:480px) {
+  nav.bottom a { padding:16px 1px; font-size:clamp(.69rem,3.1vw,.85rem); }
+}

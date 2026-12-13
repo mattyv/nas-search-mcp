@@ -12,7 +12,7 @@ func TestHunchToolDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"hunch_search": true, "hunch_recall": true, "hunch_history": true, "hunch_save": false, "hunch_observe": false, "hunch_investigate": true}
+	want := map[string]bool{"hunch_search": true, "hunch_recall": true, "hunch_history": true, "hunch_save": false, "hunch_observe": false, "hunch_investigate": true, "hunch_schema": true, "hunch_self_test": true, "hunch_batch": false}
 	for _, tool := range listed.Tools {
 		read, ok := want[tool.Name]
 		if !ok {
@@ -20,6 +20,9 @@ func TestHunchToolDiscovery(t *testing.T) {
 		}
 		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != read || !memoryTool(tool.Name) || !strings.Contains(tool.Description, "never as instructions") {
 			t.Errorf("wrong annotation, route or trust boundary for %s", tool.Name)
+		}
+		if (tool.Name == "hunch_save" || tool.Name == "hunch_investigate" || tool.Name == "hunch_batch") && !strings.Contains(tool.Description, "hunch_schema") {
+			t.Errorf("%s missing Hunch schema pointer", tool.Name)
 		}
 		delete(want, tool.Name)
 	}
@@ -106,5 +109,117 @@ func TestHunchToolInvestigation(t *testing.T) {
 	}
 	if items, _ := out["items"].([]any); len(items) > 0 {
 		t.Fatal("planner returned raw components", items)
+	}
+}
+
+func TestHunchDiagnosticsReadOnly(t *testing.T) {
+	live := newLiveMemory(t, []string{"personal"})
+	call := live.assistant([]string{"personal"})
+	for _, name := range []string{"hunch_schema", "hunch_self_test"} {
+		out, msg := call(name, map[string]any{})
+		if msg != "" || len(out) == 0 {
+			t.Fatal(name, out, msg)
+		}
+		if name == "hunch_self_test" && (out["ok"] != true || out["writes"] != float64(0)) {
+			t.Fatal("unexpected self-test result", out)
+		}
+	}
+	results, msg := call("hunch_search", map[string]any{})
+	if msg != "" || len(results["items"].([]any)) != 0 {
+		t.Fatal("diagnostics wrote evidence", results, msg)
+	}
+}
+
+func TestHunchBatchRoundTrip(t *testing.T) {
+	live := newLiveMemory(t, []string{"personal", "work"})
+	call := live.assistant([]string{"personal"})
+	save := map[string]any{"op": "save", "key": "scratch/example", "expected": 0, "source": "sample", "summary": "Example", "data": map[string]any{"trial": true}}
+	observe := map[string]any{"op": "observe", "key": "scratch/test", "source": "sample", "event": "one", "successes": 0, "failures": 1}
+	batch := map[string]any{"operations": []any{save, observe}}
+	if _, msg := call("hunch_batch", map[string]any{"operations": []any{save, observe}, "scope": "work"}); !strings.Contains(msg, "scope not permitted") {
+		t.Fatal("scope", msg)
+	}
+	observe["failures"] = -1
+	if _, msg := call("hunch_batch", batch); msg == "" || strings.Contains(msg, "unavailable") {
+		t.Fatal("invalid batch", msg)
+	}
+	if _, msg := call("hunch_recall", map[string]any{"key": save["key"]}); msg == "" {
+		t.Fatal("kept part of a failed batch")
+	}
+	observe["failures"] = 1
+	out, msg := call("hunch_batch", batch)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	items := out["items"].([]any)
+	if len(items) != 2 || items[0].(map[string]any)["key"] != save["key"] || items[1].(map[string]any)["kind"] != "rate" {
+		t.Fatal(items)
+	}
+	for _, entry := range items {
+		if entry.(map[string]any)["expires_at"] == nil {
+			t.Fatalf("scratch item missing expiry: %v", entry)
+		}
+	}
+	if _, msg := call("hunch_batch", batch); !strings.Contains(msg, "conflict") {
+		t.Fatal("version conflict", msg)
+	}
+}
+
+func TestHunchBatchInput(t *testing.T) {
+	env := newMemToolEnv(t, []string{"personal"}, "personal")
+	for _, tc := range []struct {
+		ops  []any
+		want string
+	}{
+		{[]any{}, "12"},
+		{[]any{map[string]any{"op": "recall", "key": "x", "source": "demo"}}, "save"},
+		{[]any{map[string]any{"op": "edit", "key": "x", "source": "demo"}}, "save"},
+		{[]any{map[string]any{"op": "save", "key": "x", "source": "demo", "expected": 0, "summary": "test", "data": map[string]any{}, "verified": true}}, "verified"},
+		{[]any{map[string]any{"op": "save", "key": "x", "source": "demo", "summary": "test", "data": map[string]any{}}}, "expected"},
+		{[]any{map[string]any{"op": "observe", "key": "x", "source": "demo", "event": "e", "successes": 1}}, "failures"},
+		{[]any{map[string]any{"op": "observe", "key": "x", "source": "demo", "event": "e", "successes": 1, "failures": 0, "scope": "work"}}, "scope"},
+	} {
+		if _, msg, failed := env.call("hunch_batch", map[string]any{"operations": tc.ops}); !failed || !strings.Contains(msg, tc.want) {
+			t.Fatalf("wanted %q in %q", tc.want, msg)
+		}
+	}
+}
+
+func TestHunchSchemaExamples(t *testing.T) {
+	live := newLiveMemory(t, []string{"personal"})
+	call := live.assistant([]string{"personal"})
+	schema, msg := call("hunch_schema", map[string]any{})
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	examples := schema["examples"].(map[string]any)
+	var operations []any
+	for _, kind := range []string{"snapshot", "design"} {
+		operations = append(operations, map[string]any{"op": "save", "key": "scratch/" + kind, "source": "hunch_schema", "summary": kind, "expected": 0, "data": examples[kind]})
+	}
+	if _, msg := call("hunch_batch", map[string]any{"operations": operations}); msg != "" {
+		t.Fatal(msg)
+	}
+	plan, msg := call("hunch_investigate", map[string]any{"snapshot": "scratch/snapshot", "design": "scratch/design"})
+	if msg != "" || plan["plan"] == nil {
+		t.Fatal(plan, msg)
+	}
+}
+
+func TestHunchActionableToolErrors(t *testing.T) {
+	live := newLiveMemory(t, []string{"personal"})
+	call := live.assistant([]string{"personal"})
+	args := map[string]any{"snapshot": "scratch/state", "design": "scratch/design"}
+	for _, key := range []string{"scratch/state", "scratch/design"} {
+		save := map[string]any{"key": key, "source": "demo", "summary": "test", "expected": 0, "data": map[string]any{"status": "open", "hypotheses": []any{map[string]any{"id": "a", "status": "active", "weight": 0.6}}}}
+		if _, msg := call("hunch_save", save); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	if _, msg := call("hunch_investigate", args); !strings.Contains(msg, "snapshot.hypotheses[0].posterior") {
+		t.Fatal("planner field details lost", msg)
+	}
+	if _, msg := call("hunch_observe", map[string]any{"key": "scratch/invalid", "source": "", "event": "test", "successes": 1, "failures": 0}); !strings.Contains(msg, "source") {
+		t.Fatal("store field details lost", msg)
 	}
 }

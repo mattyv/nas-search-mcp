@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS hunch_heads (
 CREATE TABLE IF NOT EXISTS hunch_edges (
  scope TEXT NOT NULL, child TEXT NOT NULL, parent TEXT NOT NULL,
  extra TEXT NOT NULL DEFAULT '{}', PRIMARY KEY(scope,child,parent));
-CREATE INDEX IF NOT EXISTS hunch_reverse ON hunch_edges(scope,parent);`
+CREATE INDEX IF NOT EXISTS hunch_reverse ON hunch_edges(scope,parent);
+CREATE INDEX IF NOT EXISTS hunch_expiry ON hunch_heads(scope,json_extract(extra,'$.scratch_at'));
+CREATE INDEX IF NOT EXISTS hunch_forgotten ON forget_audit(kind,target_id);`
 
 type hunchRequest = memoryapi.HunchRequest
 type hunchItem = memoryapi.HunchItem
@@ -42,15 +44,28 @@ func (s *Store) Hunch(ctx context.Context, roots []string, r hunchRequest) (memo
 	if err := writeScope(r.Scope, roots); err != nil {
 		return out, err
 	}
-	if r.Op != "search" && !hunchLabel(r.Key, 160) {
+	if r.Op != "search" && r.Op != "batch" && !hunchLabel(r.Key, 160) {
 		return out, invalid("supply a valid component key")
+	}
+	if err := s.expireHunch(ctx, r.Scope); err != nil {
+		return out, err
 	}
 	err := s.tx(ctx, func(q queryer) error {
 		var err error
 		switch r.Op {
-		case "search", "history":
-			out.Items, err = hunchList(ctx, q, r)
-		case "save", "observe":
+		case "search", "history", "detail":
+			out.Items, out.More, err = hunchList(ctx, q, r)
+			if err == nil && r.Op == "detail" {
+				if len(out.Items) == 0 && r.Offset == 0 {
+					return memoryapi.ErrNotFound
+				}
+				out.Dependents, err = hunchDependents(ctx, q, r.Scope, r.Key)
+			}
+		case "delete":
+			err = s.deleteHunch(ctx, q, r)
+		case "batch":
+			out, err = s.putHunchBatch(ctx, q, r)
+		case "save", "observe", "edit":
 			var item hunchItem
 			item, out.Duplicate, err = s.putHunch(ctx, q, r)
 			out.Items = []hunchItem{item}
@@ -103,14 +118,17 @@ func validHunchData(data json.RawMessage) bool {
 	}
 }
 
-const hunchFields = `r.key,r.version,r.kind,r.summary,r.source,coalesce(r.event,''),r.successes,r.failures,r.updated_at,(h.stale OR r.version<>h.version)`
+const hunchFields = `r.key,r.version,r.kind,r.summary,r.source,coalesce(r.event,''),r.successes,r.failures,r.updated_at,(h.stale OR r.version<>h.version),
+ coalesce(json_extract(r.extra,'$.verified'),0),r.inputs NOT IN ('null','{}'),json_extract(h.extra,'$.scratch_at')`
 const hunchFrom = ` FROM hunch_heads h JOIN hunch_revisions r USING(scope,key,version) WHERE h.scope=? `
 
 func scanHunch(row interface{ Scan(...any) error }) (hunchItem, error) {
 	var item hunchItem
 	var at int64
 	var data, inputs string
-	err := row.Scan(&item.Key, &item.Version, &item.Kind, &item.Summary, &item.Source, &item.Event, &item.Successes, &item.Failures, &at, &item.Stale, &data, &inputs)
+	var verified, derived bool
+	var scratchAt sql.NullInt64
+	err := row.Scan(&item.Key, &item.Version, &item.Kind, &item.Summary, &item.Source, &item.Event, &item.Successes, &item.Failures, &at, &item.Stale, &verified, &derived, &scratchAt, &data, &inputs)
 	if errors.Is(err, sql.ErrNoRows) {
 		return item, memoryapi.ErrNotFound
 	}
@@ -118,6 +136,11 @@ func scanHunch(row interface{ Scan(...any) error }) (hunchItem, error) {
 		return item, internal(err)
 	}
 	item.UpdatedAt = fromMS(at)
+	item.Origin = policy.HunchOrigin(verified, item.Kind == "rate", derived)
+	if scratchAt.Valid {
+		expires := fromMS(policy.HunchExpiryMS(scratchAt.Int64))
+		item.ExpiresAt = &expires
+	}
 	if data != "" {
 		item.Data = json.RawMessage(data)
 	}
@@ -131,32 +154,41 @@ func hunchGet(ctx context.Context, q queryer, scope, key string) (hunchItem, err
 	return scanHunch(q.QueryRowContext(ctx, "SELECT "+hunchFields+",r.data,r.inputs"+hunchFrom+"AND h.key=?", scope, key))
 }
 
-func hunchList(ctx context.Context, q queryer, r hunchRequest) ([]hunchItem, error) {
+func hunchList(ctx context.Context, q queryer, r hunchRequest) ([]hunchItem, bool, error) {
 	if !validLength(r.Query, 0, 400) || r.Offset < 0 {
-		return nil, invalid("invalid query or offset")
+		return nil, false, invalid("invalid query or offset")
 	}
+	limit := clampLimit(r.Limit, 10, 50)
 	query := "SELECT " + hunchFields + ",'','null'" + hunchFrom + `
- AND instr(lower(r.key || ' ' || r.summary),lower(?))>0 ORDER BY r.updated_at DESC,r.key`
-	arg := r.Query
-	if r.Op == "history" {
-		query = "SELECT " + hunchFields + `,'',r.inputs FROM hunch_revisions r
+ AND instr(lower(r.key || ' ' || r.summary),lower(?))>0 AND (NOT ? OR h.stale) ORDER BY r.updated_at DESC,r.key`
+	args := []any{r.Scope, r.Query, r.StaleOnly}
+	if r.Op == "history" || r.Op == "detail" {
+		body := "''"
+		if r.Op == "detail" {
+			body = "r.data"
+			limit = clampLimit(r.Limit, 10, 10)
+		}
+		query = "SELECT " + hunchFields + "," + body + `,r.inputs FROM hunch_revisions r
  JOIN hunch_heads h USING(scope,key) WHERE r.scope=? AND r.key=? ORDER BY r.version DESC`
-		arg = r.Key
+		args = []any{r.Scope, r.Key}
 	}
-	rows, err := q.QueryContext(ctx, query+" LIMIT ? OFFSET ?", r.Scope, arg, clampLimit(r.Limit, 10, 50), r.Offset)
+	rows, err := q.QueryContext(ctx, query+" LIMIT ? OFFSET ?", append(args, limit+1, r.Offset)...)
 	if err != nil {
-		return nil, internal(err)
+		return nil, false, internal(err)
 	}
 	defer rows.Close()
 	list := []hunchItem{}
 	for rows.Next() {
+		if len(list) == limit {
+			return list, true, nil
+		}
 		item, err := scanHunch(rows)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		list = append(list, item)
 	}
-	return list, rows.Err()
+	return list, false, rows.Err()
 }
 
 // Validate payloads before persistence. Reject suspect content rather than
@@ -169,6 +201,11 @@ func (s *Store) putHunch(ctx context.Context, q queryer, r hunchRequest) (hunchI
 	old, err := hunchGet(ctx, q, r.Scope, r.Key)
 	if err != nil && !errors.Is(err, memoryapi.ErrNotFound) {
 		return item, false, err
+	}
+	verified := policy.HunchVerified(r.Op, r.Verified)
+	temporary := policy.HunchEphemeral(item.Key, old.Version, old.ExpiresAt != nil)
+	if r.Op == "edit" {
+		r.Op = "save"
 	}
 	if !policy.HunchKind(old.Kind, r.Op) {
 		return item, false, invalid("cannot change component kind")
@@ -215,13 +252,27 @@ func (s *Store) putHunch(ctx context.Context, q queryer, r hunchRequest) (hunchI
 			if err != nil {
 				return item, false, err
 			}
+			if !policy.HunchLink(temporary, parent.ExpiresAt != nil) {
+				return item, false, invalid("scratch components cannot have inputs or dependents")
+			}
 			if !policy.HunchInput(version, parent.Version, parent.Stale) {
 				return item, false, memoryapi.ErrConflict
 			}
 		}
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO hunch_revisions(scope,key,version,kind,summary,source,event,ds,df,successes,failures,data,inputs,updated_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, r.Scope, item.Key, item.Version, item.Kind, item.Summary, item.Source, event, ds, df, item.Successes, item.Failures, string(item.Data), toJSON(item.Inputs), ms(item.UpdatedAt))
+	if old.Version == 0 {
+		item.Version, err = nextAfterDeletion(ctx, q, r.Scope, r.Key)
+		if err != nil {
+			return item, false, err
+		}
+	}
+	item.Origin = policy.HunchOrigin(verified, item.Kind == "rate", len(item.Inputs) > 0)
+	if temporary {
+		expires := fromMS(policy.HunchExpiryMS(ms(item.UpdatedAt)))
+		item.ExpiresAt = &expires
+	}
+	_, err = q.ExecContext(ctx, `INSERT INTO hunch_revisions(scope,key,version,kind,summary,source,event,ds,df,successes,failures,data,inputs,updated_at,extra)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,json_object('verified',?))`, r.Scope, item.Key, item.Version, item.Kind, item.Summary, item.Source, event, ds, df, item.Successes, item.Failures, string(item.Data), toJSON(item.Inputs), ms(item.UpdatedAt), verified)
 	if err != nil {
 		return item, false, internal(err)
 	}
@@ -243,7 +294,12 @@ func linkHunch(ctx context.Context, q queryer, scope string, item hunchItem) err
 			return internal(err)
 		}
 	}
-	if _, err := q.ExecContext(ctx, `INSERT OR REPLACE INTO hunch_heads(scope,key,version) VALUES(?,?,?)`, scope, item.Key, item.Version); err != nil {
+	var scratchAt any
+	if item.ExpiresAt != nil {
+		scratchAt = ms(item.UpdatedAt)
+	}
+	if _, err := q.ExecContext(ctx, `INSERT INTO hunch_heads(scope,key,version,extra) VALUES(?,?,?,json_object('scratch_at',?))
+ ON CONFLICT(scope,key) DO UPDATE SET version=excluded.version,stale=0,extra=json_patch(hunch_heads.extra,excluded.extra)`, scope, item.Key, item.Version, scratchAt); err != nil {
 		return internal(err)
 	}
 	if _, err := q.ExecContext(ctx, `WITH RECURSIVE descendants(k) AS (

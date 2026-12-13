@@ -895,3 +895,13 @@ Reuse the existing authenticated MCP connection, exact memory scopes, SQLite bac
 The store rejects conflicting writes and dependency cycles. It marks downstream results stale in the same transaction. Binary evidence uses a stable batch ID and a uniform Beta prior. Bounded binary experiment planning runs in the search process on a consistent pair of saved inputs. Fixed-point arithmetic makes comparisons deterministic on the 64-bit target at the cost of rounding very small differences.
 
 Dafny verifies count properties, minimum selection and the worst-case endpoint rule. JSON conversion, graph updates in SQLite, floating-point entropy and client transport rely on adapter tests. See the Hunch tests in internal/memory, internal/memoryapi, internal/hunch and cmd/nas-search.
+
+## D064 — Review Hunch in the private editor and make planner checks repeatable
+
+**Status** Accepted for implementation. Physical phone behavior and NAS performance remain unvalidated.
+
+Extend D063 with an online Hunch tab behind the existing owner and origin checks. Keep records out of offline caches and reserve correction, verification and deletion for the owner. Use typed confirmation, current versions and dependency checks to protect shared work. Preserve a digest and last version after erasure to reject stale writes after recreation. Backups and historical references can outlive a deletion.
+
+Use explicit scratch keys for independent examples and expire them on access after 24 hours without writes. Preserve earlier keys by requiring an expiry marker. Bound atomic batches to twelve writes to reduce client calls. A single reported HTTP 429 gives insufficient evidence to change rate limits.
+
+The live deployment example showed that greater information gain can yield lower decision value. Publish schemas, report field paths and replay the example without a store. Dafny checks the expected decision, batch and access rules, expiry and deletion conditions. Go tests exercise JSON parsing, SQLite transactions, stale propagation, retries, owner routes and socket isolation. Browser behavior relies on client testing.

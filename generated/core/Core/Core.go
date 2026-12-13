@@ -886,6 +886,56 @@ func (_static *CompanionStruct_Default___) HunchBest(values _dafny.Sequence) _da
 	}
 	return best
 }
+func (_static *CompanionStruct_Default___) HunchBatchSize(n _dafny.Int) bool {
+	return ((_dafny.One).Cmp(n) <= 0) && ((n).Cmp(_dafny.IntOfInt64(12)) <= 0)
+}
+func (_static *CompanionStruct_Default___) HunchBatchOp(op _dafny.Sequence) bool {
+	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("save"), _dafny.UnicodeSeqOfUtf8Bytes("observe"))).Contains(op)
+}
+func (_static *CompanionStruct_Default___) HunchSocketOp(op _dafny.Sequence) bool {
+	return (Companion_Default___.HunchBatchOp(op)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("batch"), _dafny.UnicodeSeqOfUtf8Bytes("search"), _dafny.UnicodeSeqOfUtf8Bytes("recall"), _dafny.UnicodeSeqOfUtf8Bytes("history"), _dafny.UnicodeSeqOfUtf8Bytes("investigate"))).Contains(op))
+}
+func (_static *CompanionStruct_Default___) HunchScratch(key _dafny.Sequence) bool {
+	return _dafny.Companion_Sequence_.IsPrefixOf(_dafny.UnicodeSeqOfUtf8Bytes("scratch/"), key)
+}
+func (_static *CompanionStruct_Default___) HunchLink(childTemporary bool, parentTemporary bool) bool {
+	return (!(childTemporary)) && (!(parentTemporary))
+}
+func (_static *CompanionStruct_Default___) HunchConfirm(key _dafny.Sequence, typed _dafny.Sequence) bool {
+	return (!_dafny.Companion_Sequence_.Equal(key, _dafny.UnicodeSeqOfUtf8Bytes(""))) && (_dafny.Companion_Sequence_.Equal(key, typed))
+}
+func (_static *CompanionStruct_Default___) HunchEphemeral(key _dafny.Sequence, version _dafny.Int, flagged bool) bool {
+	return (Companion_Default___.HunchScratch(key)) && (((version).Sign() == 0) || (flagged))
+}
+func (_static *CompanionStruct_Default___) HunchExpiryMS(updated _dafny.Int) _dafny.Int {
+	return (updated).Plus(_dafny.IntOfInt64(86400000))
+}
+func (_static *CompanionStruct_Default___) HunchExpired(key _dafny.Sequence, age _dafny.Int) bool {
+	return (Companion_Default___.HunchScratch(key)) && ((age).Cmp(Companion_Default___.HunchExpiryMS(_dafny.Zero)) >= 0)
+}
+func (_static *CompanionStruct_Default___) HunchVerified(op _dafny.Sequence, requested bool) bool {
+	return (_dafny.Companion_Sequence_.Equal(op, _dafny.UnicodeSeqOfUtf8Bytes("edit"))) && (requested)
+}
+func (_static *CompanionStruct_Default___) HunchOrigin(verified bool, rate bool, derived bool) _dafny.Sequence {
+	if verified {
+		return _dafny.UnicodeSeqOfUtf8Bytes("verified")
+	} else if rate {
+		return _dafny.UnicodeSeqOfUtf8Bytes("observed")
+	} else if derived {
+		return _dafny.UnicodeSeqOfUtf8Bytes("derived")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("assumed")
+	}
+}
+func (_static *CompanionStruct_Default___) HunchDelete(expected _dafny.Int, current _dafny.Int, children _dafny.Int) bool {
+	return (((expected).Cmp(current) == 0) && ((current).Sign() == 1)) && ((children).Sign() == 0)
+}
+func (_static *CompanionStruct_Default___) HunchExampleAction(action _dafny.Sequence, loss _dafny.Int, perfect _dafny.Int, yes _dafny.Sequence, no _dafny.Sequence) bool {
+	return ((((_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("local triage"))) && ((loss).Cmp(_dafny.IntOfInt64(11000)) == 0)) && ((perfect).Cmp(_dafny.IntOfInt64(10000)) == 0)) && (_dafny.Companion_Sequence_.Equal(yes, action))) && (_dafny.Companion_Sequence_.Equal(no, action))
+}
+func (_static *CompanionStruct_Default___) HunchSelfTest(name _dafny.Sequence, vc _dafny.Int, vr _dafny.Int, cc _dafny.Int, cr _dafny.Int, vb _dafny.Int, cb _dafny.Int) bool {
+	return ((((((_dafny.Companion_Sequence_.Equal(name, _dafny.UnicodeSeqOfUtf8Bytes("Vendor probe fails"))) && ((vc).Cmp(_dafny.IntOfInt64(6740)) == 0)) && ((vr).Cmp(_dafny.IntOfInt64(4225)) == 0)) && ((cc).Cmp(_dafny.IntOfInt64(-1000)) == 0)) && ((cr).Cmp(_dafny.IntOfInt64(-1000)) == 0)) && ((cb).Cmp(_dafny.IntOfInt64(780)) == 0)) && ((vb).Cmp(_dafny.IntOfInt64(346)) == 0)
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }
