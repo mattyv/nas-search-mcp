@@ -171,7 +171,7 @@ var passkeyPage = template.Must(template.New("passkey").Parse(`<!doctype html><h
 {{if eq .Step "assert"}}<h1>Confirm with your passkey</h1>{{else}}<h1>Add a passkey{{if eq .Step "enroll_optional"}} (recommended){{end}}</h1><p>A passkey replaces typing a second code. Your device keeps it; the NAS never sees a secret.</p>{{end}}
 <p>Use your iPhone, Mac or security key. On Linux, Chrome shows a QR code: scan it with your phone.</p>
 {{if .Message}}<p role="alert">{{.Message}}</p>{{end}}
-<form method="post" action="/authorize/passkey/finish" data-passkey="{{if eq .Step "assert"}}get{{else}}create{{end}}" data-options="/authorize/passkey/options"><input type="hidden" name="session" value="{{.Session}}"><input type="hidden" name="credential" value="">{{if ne .Step "assert"}}<label>Name this passkey <input name="name" value="My passkey" maxlength="64"></label> {{end}}<button type="submit">{{if eq .Step "assert"}}Use passkey{{else}}Register{{end}}</button></form>
+<form method="post" action="/authorize/passkey/finish" data-passkey="{{if eq .Step "assert"}}get{{else}}create{{end}}" data-options="/authorize/passkey/options"><input type="hidden" name="session" value="{{.Session}}"><input type="hidden" name="credential" value="">{{if ne .Step "assert"}}<label>Name this passkey <input name="name" value="My passkey" maxlength="64"></label> {{end}}<button type="submit" disabled>{{if eq .Step "assert"}}Use passkey{{else}}Register{{end}}</button></form>
 {{if eq .Step "enroll_optional"}}<form method="post" action="/authorize/passkey/finish"><input type="hidden" name="session" value="{{.Session}}"><input type="hidden" name="skip" value="1"><button type="submit">Skip</button></form>{{end}}
 {{if eq .Step "assert"}}<details><summary>New device without a passkey?</summary><p>On the NAS, run <code>sudo docker exec nas-search-nas-search-1 /app/nas-search passkey-invite</code> and enter the code it prints. You will then register this device's passkey.</p>
 <form method="post" action="/authorize/passkey/finish"><input type="hidden" name="session" value="{{.Session}}"><label>Invite code <input name="invite" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"></label> <button type="submit">Use invite</button></form></details>{{end}}
@@ -415,7 +415,7 @@ func (s *Server) passkeyFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	var session webauthn.SessionData
 	if l.purpose != want || l.challenge <= time.Now().Unix() || credential == "" || len(credential) > maxCredentialForm || json.Unmarshal([]byte(l.data), &session) != nil {
-		l.reject(w, step, "That passkey request expired. Try again.")
+		l.reject(w, step, "That passkey request could not be used. Tap again for a fresh request.")
 		return
 	}
 	// Spend the challenge before verifying: it is single use whatever the outcome.

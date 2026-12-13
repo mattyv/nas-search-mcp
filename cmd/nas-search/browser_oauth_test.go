@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -52,7 +53,18 @@ func browserOAuthClient(t *testing.T, base *http.Client, issuer, target, passwor
 	if err != nil {
 		t.Fatal(err)
 	}
-	callback.Body.Close()
+	defer callback.Body.Close()
+	if strings.HasPrefix(target, issuer+"/hunch/approve?") {
+		page, err := io.ReadAll(callback.Body)
+		if err != nil || callback.StatusCode != 200 || callback.Header.Get("Location") != "" ||
+			callback.Header.Get("Referrer-Policy") != "no-referrer" ||
+			!strings.Contains(callback.Header.Get("Cache-Control"), "no-store") ||
+			!strings.Contains(string(page), `href="`+strings.TrimPrefix(target, issuer)+`"`) ||
+			strings.Contains(string(page), "/hunch/delete") {
+			t.Fatalf("expected a separate same-origin Hunch review link after sign-in, got %d", callback.StatusCode)
+		}
+		return &browser
+	}
 	if callback.StatusCode != 303 || callback.Header.Get("Referrer-Policy") != "no-referrer" {
 		t.Fatalf("browser OAuth callback: %d", callback.StatusCode)
 	}

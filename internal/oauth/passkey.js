@@ -85,6 +85,9 @@
   }
 
   function run(form, status, button) {
+    if (button.disabled) { return; }
+    var previous = document.querySelector('[role="alert"]');
+    if (previous) { previous.hidden = true; }
     var kind = form.getAttribute("data-passkey");
     if (!window.PublicKeyCredential || !navigator.credentials) {
       status.textContent = "This browser does not support passkeys. Try Chrome, Safari, Edge or Firefox.";
@@ -134,6 +137,7 @@
         event.preventDefault();
         run(form, status, button);
       });
+      button.disabled = false;
     });
   });
 })();

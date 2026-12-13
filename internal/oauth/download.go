@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -157,6 +158,15 @@ func (s *Server) beginBrowser(w http.ResponseWriter, r *http.Request, target str
 	http.Redirect(w, r, s.cfg.Issuer+"/authorize?"+q.Encode(), http.StatusSeeOther)
 }
 
+var hunchContinue = template.Must(template.New("hunch-continue").Parse(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Hunch deletion</title></head><body>
+<h1>Signed in</h1>
+<p>Nothing has been deleted. Connect to your personal Tailscale network before opening the private Memory editor.</p>
+<p><a href="{{.}}">Continue to review</a></p>
+<p>Check the selection in the editor. Only typing the exact key or folder and choosing Delete permanently will remove records.</p>
+</body></html>`))
+
 func (s *Server) browserCallback(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.Allow() {
 		oauthError(w, 429, "temporarily_unavailable")
@@ -216,5 +226,12 @@ func (s *Server) browserCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: browserCookieName(target), Value: session, Path: destination.Path, HttpOnly: true,
 		Secure: strings.HasPrefix(s.cfg.Issuer, "https:"), SameSite: http.SameSiteStrictMode, MaxAge: grant.ExpiresIn})
+	// End the sign-in form navigation before crossing to the private editor
+	// port. Browsers can enforce form-action across the entire redirect chain.
+	if destination.Path == "/hunch/approve" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = hunchContinue.Execute(w, target)
+		return
+	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
