@@ -292,3 +292,38 @@ def test_invalid_protected_settings_fail_before_release_lookup(tmp_path, monkeyp
     assert status['failure_stage'] == 'protected_settings_validation'
     assert status['failure_reason'] == 'Protected deployment settings contain duplicate or unsupported NAS assignments; no update was attempted.'
     assert 'unterminated' not in json.dumps(status)
+
+
+def test_owner_release_requires_account_and_merged_pr(monkeypatch):
+    m = module()
+    sha = 'a' * 40
+    owner = {'id': 2927241}
+    repo = {'id': 1414288455}
+    pr = dict(user=owner, base=dict(ref='main', repo=repo), head=dict(repo=repo),
+              merge_commit_sha=sha, merged_at='2026-12-13')
+    commit = dict(sha=sha, author=owner, parents=[{}])
+    run = dict(id=1, head_sha=sha, head_branch='main', actor=owner, triggering_actor=owner,
+               event='push', status='completed', conclusion='success', name='Verify and test')
+    jobs = [dict(name=n, conclusion='success') for n in ('verify', 'publish')]
+    def api(path):
+        if path == '/commits/main':
+            return commit
+        if path == '/commits/' + sha + '/pulls':
+            return [pr]
+        if path.startswith('/actions/workflows/'):
+            return dict(workflow_runs=[run])
+        assert path.startswith('/actions/runs/1/jobs')
+        return dict(jobs=jobs)
+    monkeypatch.setattr(m, 'api', api)
+    assert m.resolve_verified_main() == sha
+    for obj, key, value in [
+        (commit, 'author', None), (commit, 'parents', [{}, {}]),
+        (pr, 'user', {'id': 1}), (pr, 'merged_at', None),
+        (pr, 'merge_commit_sha', 'b'*40), (pr, 'head', {'repo': None}),
+        (pr, 'base', {'ref': 'other', 'repo': repo}),
+        (run, 'actor', None), (run, 'triggering_actor', {'id': 1}),
+    ]:
+        with monkeypatch.context() as patch:
+            patch.setitem(obj, key, value)
+            with pytest.raises(ValueError):
+                m.resolve_verified_main()

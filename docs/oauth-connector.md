@@ -1,6 +1,6 @@
 # Claude web and mobile connector
 
-This optional connector lets Anthropic's cloud access the folders authorized for this MCP service. OAuth does not prevent an authorized client from receiving the contents of those files. If MCP upgrades are enabled, an authenticated client can request an upgrade approval link. The owner must then complete fresh browser OAuth sign-in and explicitly approve the upgrade.
+This optional connector lets Anthropic's cloud access the folders authorized for this MCP service. OAuth does not prevent an authorized client from receiving the contents of those files. If MCP upgrades are enabled, both private bearer and public OAuth clients need this listener to request an upgrade approval link. The owner must then complete fresh browser OAuth sign-in and explicitly approve the upgrade.
 
 Use a dedicated OAuth listener for the public connector. Keep the private bearer-token listener on a trusted LAN or private network. Do not publish the private listener through Funnel or expose it directly to the internet.
 

@@ -1302,6 +1302,13 @@ module Core {
     }
   }
 
+  // An authenticated transport can ask for a link only when browser
+  // approval is configured. Preparing the link grants no queue authority.
+  predicate CanPrepareUpgrade(browserAvailable:bool, oauth:bool, bearer:bool)
+    ensures CanPrepareUpgrade(browserAvailable,oauth,bearer) ==> browserAvailable && (oauth || bearer)
+    ensures !browserAvailable ==> !CanPrepareUpgrade(browserAvailable,oauth,bearer)
+  { browserAvailable && (oauth || bearer) }
+
   predicate HunchBatchSize(n:int) { 1 <= n <= 12 }
   predicate HunchBatchOp(op:string) { op in {"save","observe"} }
   predicate HunchSocketOp(op:string)

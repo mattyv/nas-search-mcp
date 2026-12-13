@@ -132,7 +132,7 @@ if [ -f "$install_dir/.env" ]; then
         editor_origin=$(field NAS_EDITOR_ORIGIN)
         editor_port=$(memory_setting NAS_EDITOR_PORT 8083)
         memory_scopes=$(memory_setting NAS_MEMORY_SCOPES personal)
-        jev_scopes=$(memory_setting NAS_JEV_SCOPES personal)
+        jev_scopes=$(memory_setting NAS_JEV_SCOPES none)
         accept_at=$(memory_setting NAS_MEMORY_ACCEPT_AT 900)
         reject_at=$(memory_setting NAS_MEMORY_REJECT_AT 100)
     fi

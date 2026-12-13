@@ -15,11 +15,14 @@ import (
 	"time"
 
 	"github.com/mattyv/nas-search-mcp/internal/oauth"
+	"github.com/mattyv/nas-search-mcp/internal/policy"
 	"github.com/mattyv/nas-search-mcp/internal/upgrade"
 )
 
-// The public upgrade tool prepares a request; fresh browser OAuth and an
-// explicit confirmation queue it. Approval state is deliberately lost on a service restart.
+type privateBearerKey struct{}
+
+// Both MCP listeners share pending requests. Fresh browser OAuth and an
+// explicit confirmation queue an upgrade. Approval state is deliberately lost on a service restart.
 type upgradeApproval struct {
 	issuer  string
 	queue   upgrade.Queue
@@ -46,8 +49,11 @@ func randomUpgradeToken() (string, error) {
 }
 
 func (a *upgradeApproval) prepare(ctx context.Context) (map[string]any, error) {
-	if oauth.AuthenticatedKey(ctx) == "" {
-		return nil, errors.New("OAuth authentication required for public upgrades")
+	// A nil receiver means the browser listener is unavailable, including
+	// on stdio. Only the owner approval handler may call Queue.Request.
+	bearer, _ := ctx.Value(privateBearerKey{}).(bool)
+	if !policy.CanPrepareUpgrade(a != nil, oauth.AuthenticatedKey(ctx) != "", bearer) {
+		return nil, errors.New("browser approval unavailable: upgrades require an authenticated MCP connection and the OAuth listener")
 	}
 	nonce, err := randomUpgradeToken()
 	if err != nil {
@@ -152,7 +158,7 @@ func (a *upgradeApproval) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprint(w, "Upgrade queued. Return to Claude and ask for upgrade_status.")
+	fmt.Fprint(w, "Upgrade queued. Ask your assistant for upgrade_status.")
 }
 
 func sha256Sum(value string) []byte {

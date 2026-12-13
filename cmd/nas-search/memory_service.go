@@ -61,13 +61,9 @@ func memoryThresholds() (acceptAt, rejectAt int, err error) {
 	return acceptAt, rejectAt, nil
 }
 
-// externalScopes reads NAS_JEV_SCOPES: "none" sends no entry outside the NAS; anything
-// else is a list of valid scopes (default personal).
+// externalScopes allows external classification only for explicitly listed scopes.
 func externalScopes(value string) ([]string, error) {
-	if value == "" {
-		value = "personal"
-	}
-	if strings.TrimSpace(value) == "none" {
+	if value == "" || strings.TrimSpace(value) == "none" {
 		return []string{}, nil
 	}
 	return memoryScopes(value)

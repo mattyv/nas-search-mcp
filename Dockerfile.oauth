@@ -1,5 +1,5 @@
 # Local NAS update: reuse the already-running pinned runtime image and replace only the Go service.
-FROM ghcr.io/mattyv/nas-search-mcp:7391ce9920a337e15a064fe0f89194e931213d3f
+FROM ghcr.io/mattyv/nas-search-mcp:7391ce9920a337e15a064fe0f89194e931213d3f@sha256:f7d46414b391b7f6fb54884f5f92af768f394327b77160b01d549c5d495bf5d0
 COPY build/nas-search /app/nas-search
 COPY worker/worker.py /app/worker/worker.py
 EXPOSE 8082

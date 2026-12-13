@@ -82,13 +82,31 @@ def verified_run(run, jobs, sha):
                         for job in jobs) for name in ('verify', 'publish')))
 
 
+# This standalone DSM worker runs before any candidate code is downloaded.
+# Match GitHub account IDs, never names, email addresses or commit messages.
+def owner(account):
+    return (account or {}).get('id') == 2927241
+
+
+def owner_merge(pr, sha):
+    base, head = pr.get('base') or {}, pr.get('head') or {}
+    return (pr.get('merged_at') and pr.get('merge_commit_sha') == sha
+            and owner(pr.get('user')) and base.get('ref') == 'main'
+            and all((ref.get('repo') or {}).get('id') == 1414288455 for ref in (base, head)))
+
+
 def resolve_verified_main():
-    sha = api('/commits/main')['sha']
+    commit = api('/commits/main')
+    sha = commit['sha']
     if not re.fullmatch('[0-9a-f]{40}', sha):
         raise ValueError('Invalid commit')
+    if (not owner(commit.get('author')) or len(commit.get('parents', [])) != 1
+            or not any(owner_merge(pr, sha) for pr in api('/commits/' + sha + '/pulls'))):
+        raise ValueError('Main requires an owner-authored pull request and squash commit')
     runs = api('/actions/workflows/verify.yml/runs?branch=main&event=push&head_sha=' + sha + '&per_page=30')['workflow_runs']
     for run in runs:
-        if run.get('head_sha') == sha:
+        if (run.get('head_sha') == sha and owner(run.get('actor'))
+                and owner(run.get('triggering_actor'))):
             jobs = api('/actions/runs/' + str(int(run['id'])) + '/jobs?per_page=100')['jobs']
             if verified_run(run, jobs, sha):
                 return sha

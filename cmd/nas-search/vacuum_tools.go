@@ -132,7 +132,7 @@ func addVacuumTools(server *mcp.Server) {
 		out, err := client.Patrol(ctx, in)
 		return nil, out, err
 	})
-	if !enabled("NAS_VACUUM_CAMERA", true) {
+	if !enabled("NAS_VACUUM_CAMERA", false) {
 		return
 	}
 	mcp.AddTool(server, &mcp.Tool{Name: "vacuum_obstacles", Description: "List things the robot vacuum recognised and avoided on its current map (for example socks, cables, shoes, pet mess), with map position, confidence (percent), and whether it took a photo. Use the index with vacuum_obstacle_photo. Photos are taken automatically while cleaning; the vacuum cannot take one on request.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: boolPointer(false), IdempotentHint: true, OpenWorldHint: boolPointer(true)}}, func(ctx context.Context, req *mcp.CallToolRequest, in VacuumEmptyInput) (*mcp.CallToolResult, vacuum.ObstaclesResult, error) {

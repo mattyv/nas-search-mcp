@@ -150,6 +150,7 @@ func TestVacuumToolsReachBroker(t *testing.T) {
 	t.Cleanup(func() { broker.Close() })
 	t.Setenv("NAS_VACUUM_ENABLED", "true")
 	t.Setenv("NAS_VACUUM_SOCKET", socket)
+	t.Setenv("NAS_VACUUM_CAMERA", "true")
 
 	session, ctx := vacuumSession(t)
 	found := vacuumTools(t, session, ctx)
@@ -257,24 +258,23 @@ func TestVacuumConfigurationNeedsSwitchAndAbsoluteSocket(t *testing.T) {
 	}
 }
 
-func TestVacuumCameraSwitchHidesObstacleTools(t *testing.T) {
-	t.Setenv("NAS_VACUUM_ENABLED", "true")
-	t.Setenv("NAS_VACUUM_SOCKET", "/tmp/vacuum-test-unused/vacuum.sock")
-	t.Setenv("NAS_VACUUM_CAMERA", "false")
-	session, ctx := vacuumSession(t)
-	found := vacuumTools(t, session, ctx)
-	if found["vacuum_obstacles"] != nil || found["vacuum_obstacle_photo"] != nil || found["vacuum_status"] == nil {
-		t.Fatalf("camera switch ignored: %v", found)
-	}
-}
-
-func TestVacuumCameraSwitchAlsoHidesObstacleIgnore(t *testing.T) {
-	t.Setenv("NAS_VACUUM_ENABLED", "true")
-	t.Setenv("NAS_VACUUM_SOCKET", "/tmp/vacuum-test-unused/vacuum.sock")
-	t.Setenv("NAS_VACUUM_CAMERA", "false")
-	session, ctx := vacuumSession(t)
-	if found := vacuumTools(t, session, ctx); found["vacuum_ignore_obstacle"] != nil {
-		t.Fatal("obstacle ignore listed with the camera switched off")
+func TestVacuumCameraToolsRequireOptIn(t *testing.T) {
+	for _, value := range []string{"", "false", "invalid", "true"} {
+		t.Run("camera="+value, func(t *testing.T) {
+			t.Setenv("NAS_VACUUM_ENABLED", "true")
+			t.Setenv("NAS_VACUUM_SOCKET", "/tmp/vacuum-test-unused/vacuum.sock")
+			t.Setenv("NAS_VACUUM_CAMERA", value)
+			session, ctx := vacuumSession(t)
+			found := vacuumTools(t, session, ctx)
+			if found["vacuum_status"] == nil {
+				t.Fatal("camera switch hid vacuum status")
+			}
+			for _, name := range []string{"vacuum_obstacles", "vacuum_obstacle_photo", "vacuum_ignore_obstacle"} {
+				if (found[name] != nil) != (value == "true") {
+					t.Errorf("unexpected camera tool availability for %s", name)
+				}
+			}
+		})
 	}
 }
 

@@ -38,7 +38,7 @@ services:
       # Optional robot vacuum (profile "vacuum"); the socket lives under /data.
       NAS_VACUUM_ENABLED: "${NAS_VACUUM_ENABLED:-false}"
       NAS_VACUUM_SOCKET: /data/vacuum-ipc/vacuum.sock
-      NAS_VACUUM_CAMERA: "${NAS_VACUUM_CAMERA:-true}"
+      NAS_VACUUM_CAMERA: "${NAS_VACUUM_CAMERA:-false}"
       NAS_VACUUM_NTFY_TOPIC: "${NAS_VACUUM_NTFY_TOPIC:-}"
       NAS_VACUUM_NTFY_URL: "${NAS_VACUUM_NTFY_URL:-https://ntfy.sh}"
       NAS_ROOT: /files
@@ -139,7 +139,7 @@ services:
       NAS_JEV_API_KEY: "${NAS_JEV_API_KEY:-}"
       NAS_JEV_URL: "${NAS_JEV_URL:-https://api.typesafe.ai}"
       NAS_JEV_MODEL: "${NAS_JEV_MODEL:-jev-latest}"
-      NAS_JEV_SCOPES: "${NAS_JEV_SCOPES:-personal}"
+      NAS_JEV_SCOPES: "${NAS_JEV_SCOPES:-none}"
       NAS_MEMORY_ACCEPT_AT: "${NAS_MEMORY_ACCEPT_AT:-900}"
       NAS_MEMORY_REJECT_AT: "${NAS_MEMORY_REJECT_AT:-100}"
     volumes:

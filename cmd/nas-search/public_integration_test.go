@@ -21,6 +21,11 @@ import (
 )
 
 func TestPublicOAuthToolFlow(t *testing.T) {
+	t.Setenv("NAS_UPGRADE_DIR", "")
+	testOAuthToolFlow(t, false)
+}
+
+func testOAuthToolFlow(t *testing.T, privateUpgrade bool) {
 	root, data := t.TempDir(), t.TempDir()
 	if e := os.Mkdir(filepath.Join(root, "Documents"), 0700); e != nil {
 		t.Fatal(e)
@@ -166,13 +171,29 @@ func TestPublicOAuthToolFlow(t *testing.T) {
 		}
 	}
 	if os.Getenv("NAS_UPGRADE_DIR") != "" {
-		upgraded, err := sessionMCP.CallTool(ctx, &mcp.CallToolParams{Name: "upgrade_from_main", Arguments: map[string]any{}})
+		requester := sessionMCP
+		if privateUpgrade {
+			const token = "private-upgrade-test-credential"
+			private := httptest.NewServer(buildPrivateHandler(buildMCPServer(a, approval), token, a))
+			defer private.Close()
+			client := mcp.NewClient(&mcp.Implementation{Name: "private-test", Version: "1"}, nil)
+			requester, e = client.Connect(ctx, &mcp.StreamableClientTransport{
+				Endpoint:             private.URL + "/mcp",
+				HTTPClient:           &http.Client{Transport: bearerTransport{token: token, base: private.Client().Transport}},
+				DisableStandaloneSSE: true, MaxRetries: -1,
+			}, nil)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer requester.Close()
+		}
+		upgraded, err := requester.CallTool(ctx, &mcp.CallToolParams{Name: "upgrade_from_main", Arguments: map[string]any{}})
 		if err != nil || upgraded.IsError {
-			t.Fatal("OAuth upgrade failed", err, upgraded)
+			t.Fatal("upgrade link request failed", err, upgraded)
 		}
 		upgradeContent, ok := upgraded.StructuredContent.(map[string]any)
 		if !ok || upgradeContent["state"] != "approval_required" {
-			t.Fatalf("public upgrade must wait for owner approval: %v", upgraded.StructuredContent)
+			t.Fatalf("upgrade must wait for owner approval: %v", upgraded.StructuredContent)
 		}
 		if _, err := os.Stat(filepath.Join(os.Getenv("NAS_UPGRADE_DIR"), "request.json")); !os.IsNotExist(err) {
 			t.Fatalf("upgrade queued before owner approval: %v", err)
@@ -232,5 +253,10 @@ func TestPublicOAuthToolFlow(t *testing.T) {
 
 func TestPublicOAuthUpgradeFlow(t *testing.T) {
 	t.Setenv("NAS_UPGRADE_DIR", t.TempDir())
-	TestPublicOAuthToolFlow(t)
+	testOAuthToolFlow(t, false)
+}
+
+func TestPrivateBearerUpgradeFlow(t *testing.T) {
+	t.Setenv("NAS_UPGRADE_DIR", t.TempDir())
+	testOAuthToolFlow(t, true)
 }

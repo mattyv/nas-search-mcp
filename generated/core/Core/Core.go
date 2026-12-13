@@ -886,6 +886,9 @@ func (_static *CompanionStruct_Default___) HunchBest(values _dafny.Sequence) _da
 	}
 	return best
 }
+func (_static *CompanionStruct_Default___) CanPrepareUpgrade(browserAvailable bool, oauth bool, bearer bool) bool {
+	return (browserAvailable) && ((oauth) || (bearer))
+}
 func (_static *CompanionStruct_Default___) HunchBatchSize(n _dafny.Int) bool {
 	return ((_dafny.One).Cmp(n) <= 0) && ((n).Cmp(_dafny.IntOfInt64(12)) <= 0)
 }

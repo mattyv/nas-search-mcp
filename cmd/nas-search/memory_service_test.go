@@ -33,7 +33,7 @@ func TestMemoryThresholds(t *testing.T) {
 
 func TestExternalClassificationScopes(t *testing.T) {
 	got, err := externalScopes("")
-	if err != nil || len(got) != 1 || got[0] != "personal" {
+	if err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("default = %v %v", got, err)
 	}
 	got, err = externalScopes("none")
