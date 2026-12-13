@@ -34,7 +34,9 @@ Maps and rooms (only when you ask):
 - `vacuum_map_elements` and `vacuum_edit_map`: see and change no-go and no-mop zones, virtual walls, thresholds, ramps, curtains, low-lying areas, carpet areas, saved points and the router position.
 - `vacuum_patrol`: drive along a path of up to 20 points without cleaning.
 
-Camera (on by default; set `NAS_VACUUM_CAMERA=false` in `.env` to hide these three):
+### Optional camera tools
+
+These three tools are off by default. To share obstacle data with assistants, set `NAS_VACUUM_CAMERA=true` in the private `.env` and redeploy. Check the file before upgrading. Earlier examples set this to `true`, and upgrades preserve explicit settings. Set it to `false` to hide the tools. This controls assistant access only. The vacuum can still photograph obstacles while cleaning.
 
 - `vacuum_obstacles`: things the vacuum recognised and avoided on its current map (socks, cables, shoes, pet mess), with where they are and whether it took a photo.
 - `vacuum_obstacle_photo`: shows one of those photos. View only; nothing is saved.

@@ -125,7 +125,7 @@ def test_memory_service_environment_names():
                  'NAS_MEMORY_SCOPES: "${NAS_MEMORY_SCOPES:-personal}"', 'NAS_EDITOR_LISTEN: ":8083"',
                  'NAS_EDITOR_OWNER: "${NAS_EDITOR_OWNER:-}"', 'NAS_EDITOR_ORIGIN: "${NAS_EDITOR_ORIGIN:-}"',
                  'NAS_JEV_API_KEY: "${NAS_JEV_API_KEY:-}"', 'NAS_JEV_URL: "${NAS_JEV_URL:-https://api.typesafe.ai}"',
-                 'NAS_JEV_MODEL: "${NAS_JEV_MODEL:-jev-latest}"', 'NAS_JEV_SCOPES: "${NAS_JEV_SCOPES:-personal}"',
+                 'NAS_JEV_MODEL: "${NAS_JEV_MODEL:-jev-latest}"', 'NAS_JEV_SCOPES: "${NAS_JEV_SCOPES:-none}"',
                  'NAS_MEMORY_ACCEPT_AT: "${NAS_MEMORY_ACCEPT_AT:-900}"', 'NAS_MEMORY_REJECT_AT: "${NAS_MEMORY_REJECT_AT:-100}"']:
         assert name in block, name
 
@@ -191,7 +191,7 @@ def test_main_service_gains_vacuum_switch_that_defaults_to_off():
     block = COMPOSE.read_text().split('\n  nas-search:\n', 1)[1].split('\n  nas-', 1)[0]
     assert 'NAS_VACUUM_ENABLED: "${NAS_VACUUM_ENABLED:-false}"' in block
     assert 'NAS_VACUUM_SOCKET: /data/vacuum-ipc/vacuum.sock' in block
-    assert 'NAS_VACUUM_CAMERA: "${NAS_VACUUM_CAMERA:-true}"' in block
+    assert 'NAS_VACUUM_CAMERA: "${NAS_VACUUM_CAMERA:-false}"' in block
     assert 'DREAME_' not in block
 
 
@@ -215,3 +215,11 @@ def test_password_secret_is_a_file_in_the_install_folder():
     text = COMPOSE.read_text()
     top = text.split('\nsecrets:\n', 1)[1]
     assert top.startswith('  dreame_password:\n    file: ./dreame_password\n')
+
+
+def test_sample_settings_and_installer_default_to_private():
+    settings = (COMPOSE.parent / '.env.example').read_text().splitlines()
+    assert 'NAS_JEV_SCOPES=none' in settings
+    assert 'NAS_VACUUM_CAMERA=false' in settings
+    installer = (COMPOSE.parent / 'scripts' / 'install-nas.sh').read_text()
+    assert 'memory_setting NAS_JEV_SCOPES none' in installer

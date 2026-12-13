@@ -253,32 +253,54 @@ json.dump({'kind':'document','text':'forced' if force else 'automatic','sections
 }
 
 func TestMCPUpgradeAuthenticated(t *testing.T) {
-	t.Setenv("NAS_UPGRADE_DIR", t.TempDir())
+	directory := t.TempDir()
+	t.Setenv("NAS_UPGRADE_DIR", directory)
 	token := "integration-test-token-at-least-24"
-	ts := httptest.NewServer(buildHTTPHandler(&app.App{}, token))
-	defer ts.Close()
-	for _, authorized := range []bool{false, true} {
-		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"upgrade_from_main","arguments":{}}}`
-		req, _ := http.NewRequest("POST", ts.URL+"/mcp", strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Accept", "application/json, text/event-stream")
-		if authorized {
-			req.Header.Set("Authorization", "Bearer "+token)
+	for _, configured := range []bool{false, true} {
+		var approval *upgradeApproval
+		if configured {
+			approval = newUpgradeApproval("https://nas.test", directory)
 		}
-		resp, err := ts.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if !authorized {
-			if resp.StatusCode != 401 {
-				t.Fatal(resp.StatusCode)
+		a := &app.App{}
+		ts := httptest.NewServer(buildPrivateHandler(buildMCPServer(a, approval), token, a))
+		defer ts.Close()
+		call := func(name string, authorized bool) string {
+			t.Helper()
+			body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":{}}}`
+			req, _ := http.NewRequest("POST", ts.URL+"/mcp", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			if authorized {
+				req.Header.Set("Authorization", "Bearer "+token)
 			}
-			continue
+			resp, err := ts.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			data, _ := io.ReadAll(resp.Body)
+			if !authorized && resp.StatusCode != 401 || authorized && resp.StatusCode != 200 {
+				t.Fatalf("unexpected status %d", resp.StatusCode)
+			}
+			return string(data)
 		}
-		if resp.StatusCode != 200 || !strings.Contains(string(data), `"state":"queued"`) {
-			t.Fatalf("upgrade response %d %s", resp.StatusCode, data)
+		call("upgrade_from_main", false)
+		if configured && len(approval.pending) != 0 {
+			t.Fatal("prepared without a token")
+		}
+		data := call("upgrade_from_main", true)
+		if !configured {
+			if !strings.Contains(data, `"isError":true`) || !strings.Contains(data, "browser approval unavailable") {
+				t.Fatalf("without OAuth %s", data)
+			}
+		} else if !strings.Contains(data, `"state":"approval_required"`) || !strings.Contains(data, "https://nas.test/upgrade/approve?request=") || len(approval.pending) != 1 {
+			t.Fatalf("missing owner approval link %s", data)
+		}
+		if status := call("upgrade_status", true); !strings.Contains(status, `"state":"idle"`) {
+			t.Fatalf("unexpected status %s", status)
+		}
+		if _, err := os.Stat(filepath.Join(directory, "request.json")); !os.IsNotExist(err) {
+			t.Fatal("MCP directly queued an upgrade")
 		}
 	}
 }

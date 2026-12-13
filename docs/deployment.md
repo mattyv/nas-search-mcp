@@ -30,11 +30,11 @@ By default, upgrading to this release adds a passkey step to OAuth sign-in (`NAS
 
 ## Upgrade through MCP
 
-After one-time setup, a private bearer client can call `upgrade_from_main` to queue an upgrade. A public OAuth client receives a short-lived approval link; the owner must complete fresh browser sign-in and click Approve before the upgrade is queued. Call `upgrade_status` after reconnecting. The host worker resolves the current `main` commit, requires successful verification and image publication for that exact commit, and installs its pinned image. If verification has not passed, the request fails rather than selecting an older commit.
+After one-time setup, call `upgrade_from_main` from either a private bearer client or a public OAuth client. Both receive a five-minute approval link. Open the link yourself, check the NAS address, sign in again and click **Approve upgrade**. Keep the password out of chat. Only that confirmation queues the upgrade. Search may disconnect briefly. Call `upgrade_status` after reconnecting.
 
-On a public OAuth connection, an upgrade request returns an approval link. Open it in your browser and enter the NAS password on the NAS page; never put the password in chat. The upgrade is queued only after approval. Private bearer clients retain direct queuing. Search may disconnect briefly during an upgrade.
+**Change for private clients.** Direct queuing through MCP has been removed. Without a configured OAuth listener, including when using stdio, upgrade requests fail and `upgrade_status` remains available if the queue is configured. Use the host installer if you do not want to enable OAuth. Installing this release through an older version still follows that older version's approval rules.
 
-Enabling this feature grants upgrade capability to all authenticated MCP clients; there is no separate administrator role. Keep it disabled if any authenticated client should have search-only access. The OAuth consent page should disclose service upgrades. Original source files remain read-only.
+Any authenticated MCP client can request a link when upgrades are enabled. Approve only upgrades you requested. The host worker resolves the current `main` commit, requires successful verification and image publication for that exact commit, and installs its pinned image. If verification has not passed, the request fails. Original source files remain read-only.
 
 Use a reviewed checkout containing the feature, merged to `main` and published by CI:
 
@@ -124,3 +124,20 @@ This confirms only that the HTTP process is alive. Connect an MCP client and cal
 A 401 from `/mcp` means the bearer token is missing or incorrect. A refused or timed-out connection suggests checking container status, the published bind address, DSM firewall, and network routing. Permission errors require checking source/data ACLs for the configured numeric user and group. Repeated restarts near the memory cap indicate the workload exceeds its limit; keep photo embeddings disabled and inspect logs.
 
 For remote access, use an endpoint your device can reach through your existing personal Tailscale setup or a correctly configured HTTPS proxy. Preserve existing work Tailscale access and local-LAN access. Do not switch accounts or exit nodes to make the service work. LAN HTTP sends the bearer token without TLS; use it only on a trusted LAN. QuickConnect's DSM URL is not the MCP endpoint.
+
+## Security checks after an upgrade
+
+Use an owner-authored, same-repository PR and squash merge into main. Require the GitHub Actions **verify** check and an up-to-date branch in a main ruleset. Disable force pushes, deletion and bypass. Keep write access with the owner. GitHub account attribution allows unsigned commits, so protect the account with MFA. The workflow checks the owner account and PR commits. Publication checks the merge against the triggering push. The host worker checks the release commit, associated PR and successful run. A missing association can temporarily block publication. Recheck GitHub metadata before retrying.
+
+**Existing installations** keep their protected host worker across container upgrades. To activate the additional release checks, separately review and stage the updated `scripts/upgrade-host.py` on the NAS and follow `scripts/update-upgrade-runner.py --help` with the actual protected install directory. Never grant the search container Docker access. Review action and image pins using [the maintenance guide](../.github/BUILD-PINS.md).
+
+Run this locally from a trusted checkout on DSM with the actual running container names. Omit disabled services. The script only reads Docker settings and returns selected flags in argument order. Use an account already authorized for Docker.
+
+```sh
+python3 scripts/security-summary.py SEARCH_CONTAINER MEMORY_CONTAINER
+```
+
+- Confirm the search container reports zero writable source mounts. Review any dedicated writer separately. Prefer a fixed inbox over indexed uploads. Confirm read-only roots, non-root UIDs, dropped capabilities and no new privileges.
+- Check non-loopback port bindings, host networking, DSM firewall, router forwarding and Tailscale Serve and Funnel separately. Only the intended OAuth route should be public. Keep the owner editor private. The summary cannot determine external reachability or passkey enrollment.
+- Verify passkey enrollment and recovery before requiring passkeys. Review connected clients, allowed folders, memory scopes and device controls. Explicit old settings persist. Set `NAS_VACUUM_CAMERA=false` and `NAS_JEV_SCOPES=none` to opt out.
+- Protect the index, OAuth state, backups and exports. Retain encrypted copies outside searchable roots and test restoring a copy in isolation. Account for expired evidence in older backups. Keep offline devices locked.

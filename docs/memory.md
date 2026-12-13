@@ -130,7 +130,7 @@ Jev is a hosted classifier from TypeSafe that scores explicit memory suggestions
 
 1. Get an API key from TypeSafe.
 2. Add `NAS_JEV_API_KEY=<key>` to `.env`. The installer never prints it.
-3. Choose which scopes it may see with `NAS_JEV_SCOPES` (default `personal`). Set `NAS_JEV_SCOPES=none` to send nothing to TypeSafe.
+3. The default `NAS_JEV_SCOPES=none` prevents external classification even with an API key. To share a scope, set it explicitly, for example `NAS_JEV_SCOPES=personal`. Check your private `.env` before upgrading. Earlier examples listed `personal`, and upgrades preserve explicit settings.
 
 Only explicit memory entries in `NAS_JEV_SCOPES` go to TypeSafe. Ordinary journal entries and notes you write yourself in the editor are never sent.
 

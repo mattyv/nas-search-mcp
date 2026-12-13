@@ -3,6 +3,8 @@ include "../core/Core.dfy"
 module CoreTests {
   import opened C = Core
   method Main() {
+    expect CanPrepareUpgrade(true,true,false) && CanPrepareUpgrade(true,false,true);
+    expect !CanPrepareUpgrade(true,false,false) && !CanPrepareUpgrade(false,true,true);
     expect HunchScratch("scratch/demo") && !HunchScratch("smoketest/demo");
     expect !HunchLink(true,false) && !HunchLink(false,true) && HunchLink(false,false);
     expect !HunchEphemeral("scratch/old",1,false);

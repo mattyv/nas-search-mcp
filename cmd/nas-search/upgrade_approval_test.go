@@ -138,7 +138,7 @@ func TestUpgradeApprovalBoundary(t *testing.T) {
 	}
 }
 
-func TestUpgradePreparationRequiresOAuth(t *testing.T) {
+func TestUpgradePreparationRequiresAuthentication(t *testing.T) {
 	a := newUpgradeApproval("https://nas.test", t.TempDir())
 	if _, err := a.prepare(context.Background()); err == nil || len(a.pending) != 0 {
 		t.Fatal("unauthenticated caller prepared an upgrade")

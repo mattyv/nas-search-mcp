@@ -211,10 +211,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("memory configuration invalid: %v", err)
 	}
-	server := buildMCPServer(a, nil)
-	if mem != nil {
-		registerMemoryTools(server, mem.client, mem.roots, mem.defaultScope, mem.editorOrigin)
-	}
+	var approval *upgradeApproval
 	var publicServer *http.Server
 	if issuer := os.Getenv("NAS_OAUTH_ISSUER"); issuer != "" && !stdio {
 		auth, authErr := oauth.New(oauth.Config{ServiceUpgrades: os.Getenv("NAS_UPGRADE_DIR") != "", Issuer: issuer, DatabasePath: env("NAS_OAUTH_DB", a.Data+"/oauth.sqlite3"), PasswordHash: os.Getenv("NAS_OAUTH_PASSWORD_HASH"), ClientID: os.Getenv("NAS_OAUTH_CLIENT_ID"), ClientSecretHash: os.Getenv("NAS_OAUTH_CLIENT_SECRET_HASH"), RedirectURIs: folderList(os.Getenv("NAS_OAUTH_LOCAL_REDIRECTS")), ChatGPTRedirectURI: os.Getenv("NAS_OAUTH_CHATGPT_REDIRECT"), PasskeyMode: passkeyMode(issuer)})
@@ -222,7 +219,6 @@ func main() {
 			log.Fatal("OAuth configuration invalid; refusing to start")
 		}
 		defer auth.Close()
-		var approval *upgradeApproval
 		if directory := os.Getenv("NAS_UPGRADE_DIR"); directory != "" {
 			approval = newUpgradeApproval(issuer, directory)
 		}
@@ -280,6 +276,10 @@ func main() {
 				log.Fatal("OAuth listener failed")
 			}
 		}()
+	}
+	server := buildMCPServer(a, approval)
+	if mem != nil {
+		registerMemoryTools(server, mem.client, mem.roots, mem.defaultScope, mem.editorOrigin)
 	}
 	interval, err := strconv.Atoi(env("NAS_SCAN_INTERVAL", "300"))
 	if err != nil || interval < 30 {
@@ -467,12 +467,8 @@ func buildMCPServer(a *app.App, approval *upgradeApproval, uploads ...*uploadPag
 	})
 	if dir := os.Getenv("NAS_UPGRADE_DIR"); dir != "" {
 		q := upgrade.Queue{Dir: dir}
-		mcp.AddTool(server, &mcp.Tool{Name: "upgrade_from_main", Description: "Upgrade the NAS search service to the latest verified main build. On the public OAuth connector, this returns an approval link; show it to the user, who must open it, complete fresh browser OAuth sign-in, and explicitly approve. Never ask for a password in chat. The service changes only after owner approval. Private bearer clients queue directly. Follow with upgrade_status after reconnecting.", Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPointer(true), IdempotentHint: false, OpenWorldHint: boolPointer(true)}}, func(ctx context.Context, req *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, map[string]any, error) {
-			if approval != nil {
-				out, err := approval.prepare(ctx)
-				return nil, out, err
-			}
-			out, err := q.Request()
+		mcp.AddTool(server, &mcp.Tool{Name: "upgrade_from_main", Description: "Request an owner approval link for the latest verified main build. Show the link to the owner, who must complete fresh browser OAuth sign-in and approve before queuing. This applies to private and public clients. Never ask for a password in chat. Follow with upgrade_status after reconnecting.", Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPointer(true), IdempotentHint: false, OpenWorldHint: boolPointer(true)}}, func(ctx context.Context, req *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, map[string]any, error) {
+			out, err := approval.prepare(ctx)
 			return nil, out, err
 		})
 		mcp.AddTool(server, &mcp.Tool{Name: "upgrade_status", Description: "Read upgrade state, target commit, installed commit after a successful upgrade, and completion time when available. A requested target is not evidence that it is installed; start time is unavailable.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, map[string]any, error) {
@@ -495,7 +491,12 @@ func buildMCPServer(a *app.App, approval *upgradeApproval, uploads ...*uploadPag
 func buildPrivateHandler(server *mcp.Server, token string, a *app.App) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", app.Protect(token, handler))
+	// Set the marker only after bearer authentication. Never put the
+	// credential in the request context or grant it browser privileges.
+	mux.Handle("/mcp", app.Protect(token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), privateBearerKey{}, true)
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	})))
 	mux.Handle("/download/", hardenDownloads(http.HandlerFunc(a.ServeLink), a.LinkKnown, log.Default()))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); fmt.Fprint(w, "ok") })
 	return mux

@@ -905,3 +905,13 @@ Extend D063 with an online Hunch tab behind the existing owner and origin checks
 Use explicit scratch keys for independent examples and expire them on access after 24 hours without writes. Preserve earlier keys by requiring an expiry marker. Bound atomic batches to twelve writes to reduce client calls. A single reported HTTP 429 gives insufficient evidence to change rate limits.
 
 The live deployment example showed that greater information gain can yield lower decision value. Publish schemas, report field paths and replay the example without a store. Dafny checks the expected decision, batch and access rules, expiry and deletion conditions. Go tests exercise JSON parsing, SQLite transactions, stale propagation, retries, owner routes and socket isolation. Browser behavior relies on client testing.
+
+## D065 — Require owner approval for MCP upgrades and check release provenance
+
+**Status** Accepted for implementation. Existing host workers and repository settings need separate updates.
+
+Replace direct bearer queuing with the same fresh browser approval used for OAuth. Without the browser listener, requests fail closed. This costs one extra approval on private clients. A person with a search credential alone cannot queue an upgrade through MCP. Dafny verifies the preparation predicate. HTTP tests exercise both transports and the owner confirmation.
+
+Use the repository owner's GitHub account ID, same-repository pull requests and one squash commit on main. Check the workflow actor and triggering account before publication. The standalone DSM worker checks GitHub metadata before downloading candidate code, including a merged owner pull request and successful owner-triggered verification and publication. It cannot depend on the candidate's compiled policy. Missing metadata or GitHub errors can delay upgrades. These account checks allow unsigned commits and do not establish who typed the code. No historical commits are changed.
+
+Pin actions and base images, limit CI permissions and refresh deliberately. Default external memory classification and vacuum obstacle access to off. Preserve explicit settings during upgrades. The local summary emits selected settings without disclosing tokens or paths. See tests_install/test_build_pins.py, test_upgrade_host.py, test_security_summary.py, the Compose tests and the MCP approval integration tests.

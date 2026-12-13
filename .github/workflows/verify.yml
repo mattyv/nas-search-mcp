@@ -1,14 +1,47 @@
 name: Verify and test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   verify:
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - name: Check owner provenance
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="$GITHUB_REPOSITORY_OWNER_ID"
+          test "$GITHUB_ACTOR_ID" = "$owner"
+          test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            jq -e '.pull_request | .user.id == .base.repo.owner.id and .head.repo.id == .base.repo.id' "$GITHUB_EVENT_PATH"
+            number=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")
+            gh api --paginate --jq '.[]' "repos/$GITHUB_REPOSITORY/pulls/$number/commits?per_page=100" |
+              jq -se --slurpfile event "$GITHUB_EVENT_PATH" --argjson owner "$owner" '
+                length > 0 and length == $event[0].pull_request.commits and
+                .[-1].sha == $event[0].pull_request.head.sha and all(.[]; .author.id == $owner)'
+          else
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" |
+              jq -e --argjson owner "$owner" --slurpfile event "$GITHUB_EVENT_PATH" '
+                .author.id == $owner and (.parents | length) == 1 and .parents[0].sha == $event[0].before'
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+              jq -e --arg sha "$GITHUB_SHA" --argjson owner "$owner" '
+                any(.[]; .merged_at and .merge_commit_sha == $sha and .user.id == $owner
+                and .base.ref == "main" and .head.repo.id == .base.repo.id)'
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.25.x'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Install pinned Dafny
@@ -50,13 +83,15 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: true

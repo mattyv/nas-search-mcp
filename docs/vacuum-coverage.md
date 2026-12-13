@@ -57,7 +57,7 @@ What the original Dreame integration (Tasshack/dreame-vacuum, pinned commit) off
 | Status, battery, errors, current room, job progress | ✅ |
 | Consumable wear (brushes, filter, mop pads, and so on) | ✅ |
 | Base station state, cleaning history, map picture | ✅ |
-| Obstacle list and photos | ✅ (hide with `NAS_VACUUM_CAMERA=false`) |
+| Obstacle list and photos | ✅ (enable with `NAS_VACUUM_CAMERA=true`) |
 | Cleaning mode, suction, mop wetness, volume, do-not-disturb, child lock, carpet avoidance and recognition | ✅ |
 | Base station: empty dustbin, wash mops, dry mops, stop drying | ✅ |
 | Every on/off, choice, number and time setting (118, read from the original's own tables) | ✅ |
