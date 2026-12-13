@@ -1,0 +1,44 @@
+{{define "hunch-deletion"}}{{template "head" .}}
+<h1>{{.Title}}</h1>
+{{with .Data.Preview}}
+<p>Memory scope <strong>{{.Scope}}</strong></p>
+<div class="card">
+  {{if .Prefix}}Folder prefix{{else}}Exact key{{end}}
+  <pre><bdi>{{or .Prefix .Key}}</bdi></pre>
+</div>
+<h2>Selected components ({{len .Items}})</h2>
+{{$blocked := false}}
+{{range .Items}}
+<article class="card">
+  <h3><bdi>{{.Key}}</bdi></h3>
+  <p>v{{.Version}} · {{.Revisions}} {{if eq .Revisions 1}}revision{{else}}revisions{{end}}</p>
+  {{with .Inputs}}<strong>Inputs</strong>
+    <ul class="plain">{{range $key, $version := .}}<li><bdi>{{$key}}</bdi> · v{{$version}}</li>{{end}}</ul>
+  {{end}}
+  {{with .Dependents}}<strong>Used by</strong>
+    <ul class="plain">{{range .}}<li><bdi>{{.}}</bdi></li>{{end}}</ul>
+  {{end}}
+  {{with .Blockers}}{{$blocked = true}}
+    <p class="notice">Deletion blocked by components outside this selection</p>
+    <ul class="plain">{{range .}}<li><bdi>{{.}}</bdi></li>{{end}}</ul>
+  {{end}}
+</article>
+{{end}}
+{{if $blocked}}
+<p>Update the dependent components before requesting another preview.</p>
+{{else}}
+<p class="notice">This permanently removes all revisions of the listed components from the live store. You cannot undo this. Existing backups may retain copies.</p>
+<form class="card" method="post" action="/hunch/delete" autocomplete="off">
+  <input type="hidden" name="request" value="{{$.Data.Token}}">
+  <label for="confirm">Type the exact {{if .Prefix}}prefix including the final slash{{else}}key{{end}} to confirm</label>
+  <pre><bdi>{{or .Prefix .Key}}</bdi></pre>
+  <input id="confirm" name="confirm" required autocapitalize="none" autocorrect="off" spellcheck="false">
+  <button class="danger" type="submit">Delete permanently</button>
+</form>
+{{end}}
+<p><a class="button secondary" href="/hunch">Leave without deleting</a></p>
+{{else}}
+<p>All revisions of the selected Hunch components were removed from the live store.</p>
+<p><a class="button" href="/hunch">Back to Hunch</a></p>
+{{end}}
+{{template "foot" .}}{{end}}

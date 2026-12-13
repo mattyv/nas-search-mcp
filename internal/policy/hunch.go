@@ -105,3 +105,31 @@ func HunchConfirm(key, typed string) bool {
 func HunchExampleAction(action string, loss, perfect int, yes, no string) bool {
 	return core.Companion_Default___.HunchExampleAction(str(action), dafny.IntOf(loss), dafny.IntOf(perfect), str(yes), str(no))
 }
+
+func HunchDeleteSelector(key, prefix string) bool {
+	return core.Companion_Default___.HunchDeleteSelector(str(key), str(prefix))
+}
+
+func HunchDeleteSize(keys, links int) bool {
+	return core.Companion_Default___.HunchDeleteSize(dafny.IntOf(keys), dafny.IntOf(links))
+}
+
+func HunchDeleteReady(expected, actual string, blockers int) bool {
+	return core.Companion_Default___.HunchDeleteReady(str(expected), str(actual), dafny.IntOf(blockers))
+}
+
+func HunchDeleteExternal(child, key, prefix string) bool {
+	return core.Companion_Default___.HunchDeleteExternal(str(child), str(key), str(prefix))
+}
+
+func HunchCanApply(op string, reviewed bool, target, typed string) bool {
+	return core.Companion_Default___.HunchCanApply(str(op), reviewed, str(target), str(typed))
+}
+
+func HunchReviewSpace(count int) bool {
+	return core.Companion_Default___.HunchReviewSpace(dafny.IntOf(count))
+}
+
+func HunchReviewActive(now, expires int64) bool {
+	return core.Companion_Default___.HunchReviewActive(dafny.IntOfInt64(now), dafny.IntOfInt64(expires))
+}

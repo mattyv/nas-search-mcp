@@ -235,8 +235,13 @@ func boolPtr(v bool) *bool { return &v }
 
 // registerMemoryTools adds the shared-memory tools. roots are the scopes this connection may
 // use. editorOrigin is the owner's editor address (may be empty); save, dispute and forget responses link there.
-func registerMemoryTools(server *mcp.Server, store memoryapi.Store, roots []string, defaultScope, editorOrigin string) {
+func registerMemoryTools(server *mcp.Server, store memoryapi.Store, roots []string, defaultScope, editorOrigin string, approvals ...*hunchApproval) {
 	registerHunchTools(server, store, roots, defaultScope)
+	var approval *hunchApproval
+	if len(approvals) > 0 {
+		approval = approvals[0]
+	}
+	registerHunchDeletionTools(server, store, roots, defaultScope, approval)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	additive := &mcp.ToolAnnotations{DestructiveHint: boolPtr(false), IdempotentHint: false, OpenWorldHint: boolPtr(false)}
 

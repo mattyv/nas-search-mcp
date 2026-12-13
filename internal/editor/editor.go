@@ -146,6 +146,7 @@ func (s *server) loadAssets() error {
 func (s *server) routes() {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /hunch", s.hunchPage)
+	m.HandleFunc("GET /hunch/delete", s.hunchDeleteApproval)
 	m.HandleFunc("POST /hunch/{action}", s.hunchAction)
 	m.HandleFunc("GET /{$}", s.projects)
 	m.HandleFunc("GET /p/{project}", s.project)

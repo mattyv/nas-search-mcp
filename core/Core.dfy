@@ -1312,8 +1312,37 @@ module Core {
   predicate HunchBatchSize(n:int) { 1 <= n <= 12 }
   predicate HunchBatchOp(op:string) { op in {"save","observe"} }
   predicate HunchSocketOp(op:string)
-    ensures HunchSocketOp(op) ==> op !in {"delete","edit","detail"}
-  { HunchBatchOp(op) || op in {"batch","search","recall","history","investigate"} }
+    ensures HunchSocketOp(op) ==> op !in {"delete","edit","detail","delete_review","delete_apply","delete_confirm"}
+  { HunchBatchOp(op) || op in {"batch","search","recall","history","investigate","delete_preview","delete_stage"} }
+
+  predicate HunchReviewSpace(n:int)
+    ensures HunchReviewSpace(n) ==> 0 < n + 1 <= 128
+  { 0 <= n < 128 }
+
+  predicate HunchReviewActive(now:int, expires:int)
+    ensures HunchReviewActive(now,expires) ==> now < expires
+  { now < expires }
+
+  predicate HunchCanApply(op:string,reviewed:bool,target:string,typed:string)
+    ensures HunchCanApply(op,reviewed,target,typed) ==> reviewed && !HunchSocketOp(op) && target == typed && target != ""
+  { op == "delete_apply" && reviewed && HunchConfirm(target,typed) }
+
+  predicate HunchDeleteSelector(key:string, prefix:string)
+    ensures HunchDeleteSelector(key,prefix) ==> (key == "") != (prefix == "")
+  { (key != "" && prefix == "") ||
+    (key == "" && |prefix| > 1 && prefix[|prefix|-1] == '/') }
+
+  predicate HunchDeleteSize(keys:int, links:int)
+    ensures HunchDeleteSize(keys,links) ==> 0 < keys <= 50 && 0 <= links <= 200
+  { 0 < keys <= 50 && 0 <= links <= 200 }
+
+  predicate HunchDeleteReady(expected:string, actual:string, blockers:int)
+    ensures HunchDeleteReady(expected,actual,blockers) ==> expected == actual && expected != "" && blockers == 0
+  { expected != "" && expected == actual && blockers == 0 }
+
+  predicate HunchDeleteExternal(child:string,key:string,prefix:string)
+    ensures !HunchDeleteExternal(child,key,prefix) ==> child == key || (prefix != "" && prefix <= child)
+  { child != key && !(prefix != "" && prefix <= child) }
 
   predicate HunchScratch(key:string) { "scratch/" <= key }
   predicate HunchLink(childTemporary:bool,parentTemporary:bool)

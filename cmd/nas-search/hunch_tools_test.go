@@ -12,7 +12,7 @@ func TestHunchToolDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"hunch_search": true, "hunch_recall": true, "hunch_history": true, "hunch_save": false, "hunch_observe": false, "hunch_investigate": true, "hunch_schema": true, "hunch_self_test": true, "hunch_batch": false}
+	want := map[string]bool{"hunch_delete": false, "hunch_delete_prefix": false, "hunch_delete_preview": true, "hunch_search": true, "hunch_recall": true, "hunch_history": true, "hunch_save": false, "hunch_observe": false, "hunch_investigate": true, "hunch_schema": true, "hunch_self_test": true, "hunch_batch": false}
 	for _, tool := range listed.Tools {
 		read, ok := want[tool.Name]
 		if !ok {
@@ -221,5 +221,47 @@ func TestHunchActionableToolErrors(t *testing.T) {
 	}
 	if _, msg := call("hunch_observe", map[string]any{"key": "scratch/invalid", "source": "", "event": "test", "successes": 1, "failures": 0}); !strings.Contains(msg, "source") {
 		t.Fatal("store field details lost", msg)
+	}
+}
+
+func TestHunchDeleteToolsPreviewAndFailClosed(t *testing.T) {
+	live := newLiveMemory(t, []string{"personal"})
+	call := live.assistant([]string{"personal"})
+	for _, key := range []string{"demo/input", "other"} {
+		args := map[string]any{"key": key, "expected": 0, "summary": "private summary", "source": "test", "data": map[string]any{"private": true}}
+		if key == "other" {
+			args["inputs"] = map[string]int{"demo/input": 1}
+		}
+		if _, msg := call("hunch_save", args); msg != "" {
+			t.Fatal(msg)
+		}
+	}
+	for _, args := range []map[string]any{{}, {"key": "other", "prefix": "demo/"}, {"prefix": "/"}, {"prefix": "demo"}, {"scope": "work", "key": "other"}} {
+		if _, msg := call("hunch_delete_preview", args); msg == "" {
+			t.Fatal("accepted", args)
+		}
+	}
+	for _, name := range []string{"hunch_delete_preview", "hunch_delete", "hunch_delete_prefix"} {
+		args := map[string]any{"prefix": "demo/"}
+		if name == "hunch_delete" {
+			args = map[string]any{"key": "demo/input"}
+		}
+		out, msg := call(name, args)
+		if msg != "" || out["state"] != "blocked" || out["approval_url"] != nil {
+			t.Fatal(name, out, msg)
+		}
+		item := out["items"].([]any)[0].(map[string]any)
+		if item["key"] != "demo/input" || item["data"] != nil || item["summary"] != nil || item["blockers"].([]any)[0] != "other" {
+			t.Fatal(item)
+		}
+	}
+	if out, msg := call("hunch_delete_preview", map[string]any{"key": "other"}); msg != "" || out["state"] != "preview" {
+		t.Fatal(out, msg)
+	}
+	if _, msg := call("hunch_delete", map[string]any{"key": "other"}); !strings.Contains(msg, "OAuth") {
+		t.Fatal(msg)
+	}
+	if _, msg := call("hunch_recall", map[string]any{"key": "other"}); msg != "" {
+		t.Fatal(msg)
 	}
 }

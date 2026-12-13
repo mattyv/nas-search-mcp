@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -28,6 +29,12 @@ type hunchForm struct {
 }
 
 func (s *server) hunchAction(w http.ResponseWriter, r *http.Request) {
+	// The existing component editor sends JSON. Only the approval page
+	// posts a form containing an opaque request and typed confirmation.
+	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); r.PathValue("action") == "delete" && media == "application/x-www-form-urlencoded" {
+		s.hunchDeleteApproval(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	fail := func(code int, msg string) {
 		w.WriteHeader(code)

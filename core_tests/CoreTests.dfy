@@ -10,6 +10,17 @@ module CoreTests {
     expect !HunchEphemeral("scratch/old",1,false);
     expect HunchExpired("scratch/x",86400000) && !HunchExpired("x",86400001);
     expect !HunchConfirm("a","") && HunchConfirm("a","a");
+    expect HunchDeleteSelector("a","") && HunchDeleteSelector("","a/");
+    expect !HunchDeleteSelector("","") && !HunchDeleteSelector("","/") && !HunchDeleteSelector("k","a/");
+    expect HunchReviewSpace(127) && !HunchReviewSpace(128);
+    expect HunchReviewActive(10,11) && !HunchReviewActive(11,11);
+    expect HunchCanApply("delete_apply",true,"a/","a/") && !HunchCanApply("delete_apply",false,"a/","a/");
+    expect !HunchCanApply("delete_stage",true,"a","a") && !HunchCanApply("delete_apply",true,"a","b");
+    expect HunchDeleteSize(50,200) && !HunchDeleteSize(51,0) && !HunchDeleteSize(1,201);
+    expect HunchDeleteExternal("ab/k","","a/") && !HunchDeleteExternal("a/k","","a/");
+    expect HunchDeleteReady("v","v",0) && !HunchDeleteReady("v","w",0) && !HunchDeleteReady("v","v",1);
+    expect HunchSocketOp("delete_preview") && HunchSocketOp("delete_stage");
+    expect !HunchSocketOp("delete_confirm") && !HunchSocketOp("delete_apply") && !HunchSocketOp("delete_review");
     expect HunchDelete(1,1,0) && !HunchDelete(1,1,1);
     expect HunchBatchSize(12) && !HunchBatchSize(13);
     expect !HunchSocketOp("delete") && !HunchSocketOp("edit") && !HunchBatchOp("edit");

@@ -896,7 +896,28 @@ func (_static *CompanionStruct_Default___) HunchBatchOp(op _dafny.Sequence) bool
 	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("save"), _dafny.UnicodeSeqOfUtf8Bytes("observe"))).Contains(op)
 }
 func (_static *CompanionStruct_Default___) HunchSocketOp(op _dafny.Sequence) bool {
-	return (Companion_Default___.HunchBatchOp(op)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("batch"), _dafny.UnicodeSeqOfUtf8Bytes("search"), _dafny.UnicodeSeqOfUtf8Bytes("recall"), _dafny.UnicodeSeqOfUtf8Bytes("history"), _dafny.UnicodeSeqOfUtf8Bytes("investigate"))).Contains(op))
+	return (Companion_Default___.HunchBatchOp(op)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("batch"), _dafny.UnicodeSeqOfUtf8Bytes("search"), _dafny.UnicodeSeqOfUtf8Bytes("recall"), _dafny.UnicodeSeqOfUtf8Bytes("history"), _dafny.UnicodeSeqOfUtf8Bytes("investigate"), _dafny.UnicodeSeqOfUtf8Bytes("delete_preview"), _dafny.UnicodeSeqOfUtf8Bytes("delete_stage"))).Contains(op))
+}
+func (_static *CompanionStruct_Default___) HunchReviewSpace(n _dafny.Int) bool {
+	return ((n).Sign() != -1) && ((n).Cmp(_dafny.IntOfInt64(128)) < 0)
+}
+func (_static *CompanionStruct_Default___) HunchReviewActive(now _dafny.Int, expires _dafny.Int) bool {
+	return (now).Cmp(expires) < 0
+}
+func (_static *CompanionStruct_Default___) HunchCanApply(op _dafny.Sequence, reviewed bool, target _dafny.Sequence, typed _dafny.Sequence) bool {
+	return ((_dafny.Companion_Sequence_.Equal(op, _dafny.UnicodeSeqOfUtf8Bytes("delete_apply"))) && (reviewed)) && (Companion_Default___.HunchConfirm(target, typed))
+}
+func (_static *CompanionStruct_Default___) HunchDeleteSelector(key _dafny.Sequence, prefix _dafny.Sequence) bool {
+	return ((!_dafny.Companion_Sequence_.Equal(key, _dafny.UnicodeSeqOfUtf8Bytes(""))) && (_dafny.Companion_Sequence_.Equal(prefix, _dafny.UnicodeSeqOfUtf8Bytes("")))) || (((_dafny.Companion_Sequence_.Equal(key, _dafny.UnicodeSeqOfUtf8Bytes(""))) && ((_dafny.IntOfUint32((prefix).Cardinality())).Cmp(_dafny.One) > 0)) && (((prefix).Select(((_dafny.IntOfUint32((prefix).Cardinality())).Minus(_dafny.One)).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('/'))))
+}
+func (_static *CompanionStruct_Default___) HunchDeleteSize(keys _dafny.Int, links _dafny.Int) bool {
+	return (((keys).Sign() == 1) && ((keys).Cmp(_dafny.IntOfInt64(50)) <= 0)) && (((links).Sign() != -1) && ((links).Cmp(_dafny.IntOfInt64(200)) <= 0))
+}
+func (_static *CompanionStruct_Default___) HunchDeleteReady(expected _dafny.Sequence, actual _dafny.Sequence, blockers _dafny.Int) bool {
+	return ((!_dafny.Companion_Sequence_.Equal(expected, _dafny.UnicodeSeqOfUtf8Bytes(""))) && (_dafny.Companion_Sequence_.Equal(expected, actual))) && ((blockers).Sign() == 0)
+}
+func (_static *CompanionStruct_Default___) HunchDeleteExternal(child _dafny.Sequence, key _dafny.Sequence, prefix _dafny.Sequence) bool {
+	return (!_dafny.Companion_Sequence_.Equal(child, key)) && (!((!_dafny.Companion_Sequence_.Equal(prefix, _dafny.UnicodeSeqOfUtf8Bytes(""))) && (_dafny.Companion_Sequence_.IsPrefixOf(prefix, child))))
 }
 func (_static *CompanionStruct_Default___) HunchScratch(key _dafny.Sequence) bool {
 	return _dafny.Companion_Sequence_.IsPrefixOf(_dafny.UnicodeSeqOfUtf8Bytes("scratch/"), key)
