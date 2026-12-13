@@ -895,3 +895,15 @@ Reuse the existing authenticated MCP connection, exact memory scopes, SQLite bac
 The store rejects conflicting writes and dependency cycles. It marks downstream results stale in the same transaction. Binary evidence uses a stable batch ID and a uniform Beta prior. Bounded binary experiment planning runs in the search process on a consistent pair of saved inputs. Fixed-point arithmetic makes comparisons deterministic on the 64-bit target at the cost of rounding very small differences.
 
 Dafny verifies count properties, minimum selection and the worst-case endpoint rule. JSON conversion, graph updates in SQLite, floating-point entropy and client transport rely on adapter tests. See the Hunch tests in internal/memory, internal/memoryapi, internal/hunch and cmd/nas-search.
+
+## D064 — Isolate the optional Hermes pilot
+
+**Status** Provisional pending an owner login, Telegram handoff and measurements on the target NAS.
+
+Keep the upstream amd64 gateway in a separate Compose project. The installer rewrites service images and rolls the NAS stack back together, so managing Hermes separately keeps its lifecycle and credential volume independent. The pinned image uses a foreground CLI process as UID 10000 and skips upstream root initialization. The setup helper seeds a dedicated profile. The pilot uses a remote model, a memory ceiling and low CPU shares. No inbound port or NAS file mount is needed.
+
+The private server registers a second tool set using a distinct credential. This lets the owner use write and device tools without granting them to a chat bot. The gateway can still read the private server's allowed files and Hunch scopes. Assume a remote model can see those results. An operator who needs a narrower data boundary should leave the pilot disabled.
+
+The core checks credential separation and the tool allowlist. The handler, upstream runtime, configuration, network and Telegram identity checks are outside the proof. See the Hermes policy examples, private MCP tests and tests_install/test_hermes.py.
+
+A development smoke test used the pinned upstream filesystem flattened into a local image to fit the test host's Docker storage driver. The foreground process ran as UID 10000 with a read-only root. Hermes discovered ten tools and the bundled MCP client read a synthetic file and queried Hunch. A sample 24 seconds after launch showed 382,888 KiB RSS with messaging disabled. This left little margin at 384 MiB, so the pilot requests a 512 MiB ceiling. The development host did not enforce a reliable per-container limit. Check memory on the actual device under load before leaving it running.

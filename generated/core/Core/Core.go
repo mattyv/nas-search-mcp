@@ -886,6 +886,12 @@ func (_static *CompanionStruct_Default___) HunchBest(values _dafny.Sequence) _da
 	}
 	return best
 }
+func (_static *CompanionStruct_Default___) HermesToken(token _dafny.Sequence, owner _dafny.Sequence) bool {
+	return ((_dafny.IntOfUint32((token).Cardinality())).Cmp(_dafny.IntOfInt64(32)) >= 0) && (!_dafny.Companion_Sequence_.Equal(token, owner))
+}
+func (_static *CompanionStruct_Default___) HermesTool(name _dafny.Sequence) bool {
+	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("search"), _dafny.UnicodeSeqOfUtf8Bytes("find_files"), _dafny.UnicodeSeqOfUtf8Bytes("list_folders"), _dafny.UnicodeSeqOfUtf8Bytes("browse"), _dafny.UnicodeSeqOfUtf8Bytes("read_document"), _dafny.UnicodeSeqOfUtf8Bytes("read_file"), _dafny.UnicodeSeqOfUtf8Bytes("hunch_search"), _dafny.UnicodeSeqOfUtf8Bytes("hunch_recall"), _dafny.UnicodeSeqOfUtf8Bytes("hunch_history"), _dafny.UnicodeSeqOfUtf8Bytes("hunch_investigate"))).Contains(name)
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }

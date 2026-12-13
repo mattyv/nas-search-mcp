@@ -1301,4 +1301,20 @@ module Core {
       i := i+1;
     }
   }
+
+  // The optional gateway must never receive the owner's private credential.
+  predicate HermesToken(token:string, owner:string)
+    ensures HermesToken(token,owner) ==> token != owner && |token| >= 32
+  { |token| >= 32 && token != owner }
+
+  predicate HermesTool(name:string) {
+    name in {"search", "find_files", "list_folders", "browse", "read_document",
+             "read_file", "hunch_search", "hunch_recall", "hunch_history", "hunch_investigate"}
+  }
+
+  lemma HermesCannotChangeEvidence(name:string)
+    requires HermesTool(name)
+    ensures name !in {"hunch_save","hunch_observe","memory_correct","memory_forget",
+                      "journal_append","checkpoint_save","upgrade_from_main","upload_document"}
+  {}
 }

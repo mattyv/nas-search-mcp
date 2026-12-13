@@ -55,7 +55,9 @@ func TestPublicOAuthToolFlow(t *testing.T) {
 	if directory := os.Getenv("NAS_UPGRADE_DIR"); directory != "" {
 		approval = newUpgradeApproval(ts.URL, directory)
 	}
+	t.Setenv("NAS_HERMES_TOKEN", hermesTestToken)
 	handler = buildPublicHandler(buildMCPServer(a, approval), auth, a, approval)
+	hermesProbe(t, ts, "/hermes/mcp", hermesTestToken, 404)
 	probe, e := ts.Client().Get(ts.URL + "/mcp")
 	if e != nil {
 		t.Fatal(e)
