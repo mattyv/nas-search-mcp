@@ -996,3 +996,11 @@ func TestPasskeyFailuresShowAReadablePage(t *testing.T) {
 		t.Fatalf("manager failure should be a readable page: %d %q", r.Code, r.Header().Get("Content-Type"))
 	}
 }
+
+func TestPasskeyReady(t *testing.T) {
+	w := httptest.NewRecorder()
+	renderPasskeyStep(w, 403, "session", stepAssert, "Previous failure", "https://example.org/callback")
+	if !strings.Contains(w.Body.String(), `<button type="submit" disabled>Use passkey`) {
+		t.Fatal("passkey can submit a blank credential before the script loads")
+	}
+}

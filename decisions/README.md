@@ -933,3 +933,13 @@ The assistant can preview an exact key or a literal folder prefix and request a 
 Bind the request to the exact scope, selector, current versions, revision counts and dependency links. Limit previews to 50 keys and 200 distinct directed links to bound work on the NAS. Reject oversized selections without truncation. Recompute the digest and check external consumers in the same SQLite transaction as erasure. Preserve D064 audit markers and existing backups. Preview does not trigger unrelated scratch cleanup.
 
 Dafny checks selection, size limits, approval eligibility and dependency rules. Adapter tests cover authenticated routing, private owner checks, escaping, replay, expiry, changing selections, transaction rollback and scope isolation. A loopback test exercises MCP through OAuth and the memory socket to a simulated owner request.
+
+## D068 — Finish sign-in before opening the private Hunch editor
+
+**Status** Accepted for implementation. Claude on iPhone needs live verification.
+
+A browser can enforce the sign-in form's destination restriction across redirects. A two-port Chromium test reproduced a blocked navigation with the original redirect chain. The browser stayed on the sign-in page. A separate link reached the review page in the same test.
+
+End Hunch sign-in with a page that links to the validated, session-bound approval path. The extra tap starts a new navigation without widening the destinations allowed for password or passkey submission. Keep the private review token in the redirect header, preserve the five-minute limits and require typed owner confirmation. Other sign-in destinations keep their existing redirects.
+
+Enable the sign-in passkey button only after its handler is ready. Hide the previous error on retry and avoid claiming every invalid response has expired.
