@@ -88,6 +88,86 @@ def owner(account):
     return (account or {}).get('id') == 2927241
 
 
+# Fixed identifiers from the v0.2.2 history review. No moving tag, date
+# cutoff or blanket exception for an account. These IDs are history only.
+HISTORY_ROOT = 'd20c79d9f57d39159df5da216942d559ff5781ce'
+HISTORY_ANCHOR = '22898be516d8d763765087045dafa3ee401ff890'
+LEGACY_CLAUDE = {
+    '033728cd01e7941cdfb7c991d65e9fb316c1d29e',
+    'b337dd2df94a918782754f878ae32de76fa2c9d3',
+    '76f5582e1c5dd8c9d7cca82270637e68873eb4d8',
+    '52f388d276bc6f71ee132ce97dacfcb8482ce6f8',
+    '41ae0bb9534fdf14faa18cf616d736a90edd70bf',
+    'c175a9420aafd0a38cd332511c94309f8bd88472',
+    'c16cadf30009abbf7a4155aa86430e75018f17e6',
+    'bd2a9064af328d9b81b22f044e76571760aa4555',
+    '3d95931fa7b3aa88e007da60cb9295f3abd5f83c',
+}
+
+
+def owner_commit(row):
+    # GitHub uses web-flow for browser and API squash commits.
+    committer = row.get('committer') or {}
+    return owner(row.get('author')) and (owner(committer) or committer.get('id') == 19864447)
+
+
+def check_history(fetch, sha, squashes=None):
+    """Check every GitHub-linked identity and the entire parent graph at a fixed SHA."""
+    def valid(value):
+        return isinstance(value, str) and re.fullmatch('[0-9a-f]{40}', value)
+
+    if not valid(sha):
+        raise ValueError('Invalid release SHA')
+    graph = {}
+    page = 1
+    while True:
+        rows = fetch('/commits?sha=' + sha + '&per_page=100&page=' + str(page))
+        if not isinstance(rows, list) or len(rows) > 100:
+            raise ValueError('Invalid history page')
+        for row in rows:
+            oid = row.get('sha')
+            if not valid(oid) or oid in graph:
+                raise ValueError('Missing or duplicate commit identity')
+            legacy = oid in LEGACY_CLAUDE and all(
+                (row.get(k) or {}).get('id') == 81847 for k in ('author', 'committer'))
+            if not legacy and not owner_commit(row):
+                raise ValueError('Unexpected author or committer at ' + oid)
+            parents = row.get('parents')
+            if not isinstance(parents, list) or any(not valid(p.get('sha')) for p in parents):
+                raise ValueError('Missing parent metadata at ' + oid)
+            if (oid == HISTORY_ROOT) != (len(parents) == 0):
+                raise ValueError('Unexpected history root')
+            graph[oid] = [p['sha'] for p in parents]
+        if len(rows) < 100:
+            break
+        page += 1
+
+    # Historical merges are allowed before the anchor. Later releases
+    # must be a continuous line of squash commits descending from it.
+    cursor = sha
+    seen = set()
+    while cursor != HISTORY_ANCHOR:
+        if cursor in seen or len(graph.get(cursor, [])) != 1:
+            raise ValueError('Release is missing its trusted squash history')
+        if squashes is not None:
+            squashes.append(cursor)
+        seen.add(cursor)
+        cursor = graph[cursor][0]
+    if squashes is not None:
+        squashes.append(cursor)
+    stack = [cursor]
+    while stack:
+        oid = stack.pop()
+        if oid not in graph:
+            raise ValueError('Incomplete release history')
+        if oid not in seen:
+            seen.add(oid)
+            stack.extend(graph[oid])
+    if HISTORY_ROOT not in seen or len(seen) != len(graph):
+        raise ValueError('Unexpected or incomplete release ancestry')
+    return len(seen)
+
+
 def owner_merge(pr, sha):
     base, head = pr.get('base') or {}, pr.get('head') or {}
     return (pr.get('merged_at') and pr.get('merge_commit_sha') == sha
@@ -95,19 +175,22 @@ def owner_merge(pr, sha):
             and all((ref.get('repo') or {}).get('id') == 1414288455 for ref in (base, head)))
 
 
-def resolve_verified_main():
-    commit = api('/commits/main')
+def resolve_verified_main(fetch=None):
+    if fetch is None:
+        fetch = api
+    commit = fetch('/commits/main')
     sha = commit['sha']
     if not re.fullmatch('[0-9a-f]{40}', sha):
         raise ValueError('Invalid commit')
     if (not owner(commit.get('author')) or len(commit.get('parents', [])) != 1
-            or not any(owner_merge(pr, sha) for pr in api('/commits/' + sha + '/pulls'))):
+            or not any(owner_merge(pr, sha) for pr in fetch('/commits/' + sha + '/pulls'))):
         raise ValueError('Main requires an owner-authored pull request and squash commit')
-    runs = api('/actions/workflows/verify.yml/runs?branch=main&event=push&head_sha=' + sha + '&per_page=30')['workflow_runs']
+    check_history(fetch, sha)
+    runs = fetch('/actions/workflows/verify.yml/runs?branch=main&event=push&head_sha=' + sha + '&per_page=30')['workflow_runs']
     for run in runs:
         if (run.get('head_sha') == sha and owner(run.get('actor'))
                 and owner(run.get('triggering_actor'))):
-            jobs = api('/actions/runs/' + str(int(run['id'])) + '/jobs?per_page=100')['jobs']
+            jobs = fetch('/actions/runs/' + str(int(run['id'])) + '/jobs?per_page=100')['jobs']
             if verified_run(run, jobs, sha):
                 return sha
     raise ValueError('Main has not passed verification and publication')

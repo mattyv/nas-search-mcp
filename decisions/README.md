@@ -915,3 +915,11 @@ Replace direct bearer queuing with the same fresh browser approval used for OAut
 Use the repository owner's GitHub account ID, same-repository pull requests and one squash commit on main. Check the workflow actor and triggering account before publication. The standalone DSM worker checks GitHub metadata before downloading candidate code, including a merged owner pull request and successful owner-triggered verification and publication. It cannot depend on the candidate's compiled policy. Missing metadata or GitHub errors can delay upgrades. These account checks allow unsigned commits and do not establish who typed the code. No historical commits are changed.
 
 Pin actions and base images, limit CI permissions and refresh deliberately. Default external memory classification and vacuum obstacle access to off. Preserve explicit settings during upgrades. The local summary emits selected settings without disclosing tokens or paths. See tests_install/test_build_pins.py, test_upgrade_host.py, test_security_summary.py, the Compose tests and the MCP approval integration tests.
+
+## D066 — Verify complete commit ancestry before publishing
+
+**Status** Accepted for implementation. Extends D065. Installation of the standalone DSM worker remains a separate owner action.
+
+A single head check cannot account for earlier commits or the original commits behind a squash. Walk the parent graph from a fixed SHA, require the original root and the v0.2.2 baseline, and check both GitHub attribution fields. Retain nine exact historical Claude commit IDs to preserve published history. Never extend this exception to new commits. Permit GitHub web-flow as committer for owner-authored changes.
+
+Check original PR lists for the baseline and each later squash in CI and the release command. Use the same history adapter in the standalone host worker. It runs without candidate binaries or the Go runtime. GitHub metadata and pagination are covered by adapter tests in tests_install. The cost is extra read calls and a fail-closed release if GitHub cannot supply evidence. Account attribution accepts unsigned commits and cannot prove personal authorship.
