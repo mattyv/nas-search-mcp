@@ -1,0 +1,26 @@
+# The private server enforces this same tool list independently.
+model:
+  provider: openai-codex
+  default: gpt-5.4
+platform_toolsets:
+  cli: [nas]
+  telegram: [nas]
+agent:
+  coding_context: "off"
+  disabled_toolsets: [terminal, file, code_execution, web, browser, computer_use, skills, delegation, cronjob, connections, x_search]
+allow_all_users: false
+unauthorized_dm_behavior: ignore
+telegram:
+  guest_mode: false
+  allow_admin_from: ["no-telegram-admin"]
+  user_allowed_commands: []
+  group_allow_admin_from: ["no-telegram-admin"]
+  group_user_allowed_commands: []
+mcp_servers:
+  nas:
+    url: http://nas-search:8080/hermes/mcp
+    headers:
+      Authorization: "Bearer ${NAS_HERMES_TOKEN}"
+    timeout: 180
+    tools:
+      include: [search, find_files, list_folders, browse, read_document, read_file, hunch_search, hunch_recall, hunch_history, hunch_investigate]

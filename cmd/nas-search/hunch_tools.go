@@ -54,7 +54,7 @@ type hunchInvestigateInput struct {
 	Design   string `json:"design" jsonschema:"key of a saved design with loss by action and hypothesis, and tests with cost and yes probabilities [low, central, high] per hypothesis"`
 }
 
-func registerHunchTools(server *mcp.Server, store memoryapi.Store, roots []string, defaultScope string) {
+func registerHunchTools(target toolTarget, store memoryapi.Store, roots []string, defaultScope string) {
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPtr(false)}
 	write := &mcp.ToolAnnotations{DestructiveHint: boolPtr(false), OpenWorldHint: boolPtr(false)}
 	tool := func(name, description string, annotations *mcp.ToolAnnotations) *mcp.Tool {
@@ -88,19 +88,19 @@ func registerHunchTools(server *mcp.Server, store memoryapi.Store, roots []strin
 		}
 		return nil, result, nil
 	}
-	mcp.AddTool(server, tool("hunch_search", "Find stored reasoning components by key or summary. Check stale before reuse.", read),
+	addSharedTool(target, tool("hunch_search", "Find stored reasoning components by key or summary. Check stale before reuse.", read),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchSearchInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			return run(ctx, memoryapi.HunchRequest{Op: "search", Scope: in.Scope, Query: in.Query, Limit: in.Limit, Offset: in.Offset})
 		})
-	mcp.AddTool(server, tool("hunch_recall", "Read one component and its input versions. Recompute stale conclusions before relying on them.", read),
+	addSharedTool(target, tool("hunch_recall", "Read one component and its input versions. Recompute stale conclusions before relying on them.", read),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchRecallInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			return run(ctx, memoryapi.HunchRequest{Op: "recall", Scope: in.Scope, Key: in.Key})
 		})
-	mcp.AddTool(server, tool("hunch_history", "Inspect earlier revisions and sources for a key, newest first.", read),
+	addSharedTool(target, tool("hunch_history", "Inspect earlier revisions and sources for a key, newest first.", read),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchHistoryInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			return run(ctx, memoryapi.HunchRequest{Op: "history", Scope: in.Scope, Key: in.Key, Limit: in.Limit, Offset: in.Offset})
 		})
-	mcp.AddTool(server, tool("hunch_save", "Save a versioned reasoning component when asked to track a problem. Include every input version for derived conclusions. Previous versions persist. Do not store secrets.", write),
+	addSharedTool(target, tool("hunch_save", "Save a versioned reasoning component when asked to track a problem. Include every input version for derived conclusions. Previous versions persist. Do not store secrets.", write),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchSaveInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			data, err := json.Marshal(in.Data)
 			if err != nil {
@@ -108,11 +108,11 @@ func registerHunchTools(server *mcp.Server, store memoryapi.Store, roots []strin
 			}
 			return run(ctx, memoryapi.HunchRequest{Op: "save", Scope: in.Scope, Key: in.Key, Expected: in.Expected, Source: in.Source, Summary: in.Summary, Data: data, Inputs: in.Inputs})
 		})
-	mcp.AddTool(server, tool("hunch_observe", "Record an independent batch of binary trials for a common rate with a Beta(1,1) prior. Only record actual non-overlapping evidence. Reuse event on retry.", write),
+	addSharedTool(target, tool("hunch_observe", "Record an independent batch of binary trials for a common rate with a Beta(1,1) prior. Only record actual non-overlapping evidence. Reuse event on retry.", write),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchObserveInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			return run(ctx, memoryapi.HunchRequest{Op: "observe", Scope: in.Scope, Key: in.Key, Source: in.Source, Event: in.Event, Successes: in.Successes, Failures: in.Failures})
 		})
-	mcp.AddTool(server, tool("hunch_investigate", "Compare binary experiments using a saved snapshot and design. Returns a plan under the supplied assumptions. No experiment runs.", read),
+	addSharedTool(target, tool("hunch_investigate", "Compare binary experiments using a saved snapshot and design. Returns a plan under the supplied assumptions. No experiment runs.", read),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in hunchInvestigateInput) (*mcp.CallToolResult, memoryapi.HunchResult, error) {
 			return run(ctx, memoryapi.HunchRequest{Op: "investigate", Scope: in.Scope, Key: in.Snapshot, Design: in.Design})
 		})

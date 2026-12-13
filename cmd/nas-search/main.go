@@ -303,7 +303,7 @@ func main() {
 		}
 		return
 	}
-	mux := buildPrivateHandler(server, token, a)
+	mux := buildPrivateHandler(server, token, a, mem)
 	httpServer := &http.Server{Addr: env("NAS_LISTEN", "127.0.0.1:8080"), Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	go func() {
 		<-ctx.Done()
@@ -329,7 +329,7 @@ func parseScanFileDelay(value string) (time.Duration, error) {
 }
 
 func buildHTTPHandler(a *app.App, token string) http.Handler {
-	return buildPrivateHandler(buildMCPServer(a, nil), token, a)
+	return buildPrivateHandler(buildMCPServer(a, nil), token, a, nil)
 }
 
 // configureLinks enables download links on NAS_DOWNLOAD_URL, else on the public OAuth origin.
@@ -400,48 +400,7 @@ func buildMCPServer(a *app.App, approval *upgradeApproval, uploads ...*uploadPag
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{Data: out.Data, MIMEType: out.MIMEType}}}, nil, nil
 		})
 	}
-	searchDescription := "Search indexed NAS files using keywords and meaning. Set photos=true for visual photo search, describing what the photo shows. Results include source paths and page/section locations. If the user names a file or this search misses it, use find_files to match live filename and folder terms. Read-only."
-	if a.LinksEnabled() {
-		searchDescription = strings.Replace(searchDescription, " Read-only.", " To show the user a result, such as a photo, call download_link with its path. Read-only.", 1)
-	}
-	if os.Getenv("NAS_SYNOLOGY_PHOTOS_SOCKET") != "" {
-		searchDescription += " For photos of a named person, use photos_people and photos_for_person; photos=true is the separate experimental visual-search index."
-	}
-	mcp.AddTool(server, &mcp.Tool{Name: "search", Description: searchDescription}, func(ctx context.Context, req *mcp.CallToolRequest, in SearchInput) (*mcp.CallToolResult, app.SearchResult, error) {
-		if in.Limit == 0 {
-			in.Limit = 10
-		}
-		out, err := a.Search(ctx, in.Query, in.Prefix, in.Photos, in.Limit)
-		return nil, out, err
-	})
-
-	mcp.AddTool(server, &mcp.Tool{Name: "find_files", Description: "Find files by live filename and relative folder path, independently of indexing, OCR and semantic models. All whitespace-separated query terms must occur literally in the path, ignoring case; no regex. Includes unsupported file formats and failed document extractions. prefix is a relative, case-sensitive path prefix. limit defaults to 20, capped at 100. Searches at most 100000 entries or 5 seconds; truncated/warning explains incomplete searches. Known excluded directories, hidden entries and symlinks are skipped. Use list_folders to discover folder names without a query. Use this when the user names a file or content search misses it. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in FindInput) (*mcp.CallToolResult, app.FindResult, error) {
-		out, err := a.FindFiles(ctx, in.Query, in.Prefix, in.Limit)
-		return nil, out, err
-	})
-	mcp.AddTool(server, &mcp.Tool{Name: "list_folders", Description: "List direct child folders from live authorized NAS sources, including empty folders. Start with path omitted to see allowed top-level folders, then pass a returned relative folder path to go one level deeper. Does not list files or expose denied, hidden, excluded, or symlink folders. limit defaults to 20 and is capped at 100; truncated/warning signals incomplete results. Read-only.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in FolderInput) (*mcp.CallToolResult, app.FolderResult, error) {
-		out, err := a.ListFolders(ctx, in.Path, in.Limit)
-		return nil, out, err
-	})
-	mcp.AddTool(server, &mcp.Tool{Name: "browse", Description: "List indexed files and metadata. Prefix is a relative source path, such as Documents/Example/. Use list_folders for live folder navigation, including empty folders. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in BrowseInput) (*mcp.CallToolResult, BrowseOutput, error) {
-		if in.Limit == 0 {
-			in.Limit = 50
-		}
-		files, err := a.Browse(in.Prefix, in.Limit)
-		return nil, BrowseOutput{Files: files}, err
-	})
-	mcp.AddTool(server, &mcp.Tool{Name: "read_file", Description: "Read up to 65536 bytes from a text/code file inside configured NAS shares. Use read_document for full extracted PDF/Office content or fetch_file for original bytes. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in ReadInput) (*mcp.CallToolResult, ReadOutput, error) {
-		if in.MaxBytes == 0 {
-			in.MaxBytes = 16384
-		}
-		text, err := a.ReadFile(in.Path, in.MaxBytes)
-		return nil, ReadOutput{in.Path, text}, err
-	})
-
-	mcp.AddTool(server, &mcp.Tool{Name: "read_document", Description: "Read the full extracted text of a PDF, Office document, or text/code file in character windows, including OCR of scanned PDF pages when enabled. offset is a Unicode character offset; max_chars defaults to 12000, capped at 20000. Follow next_offset until complete. Set force_ocr=true to retry PDF pages with suspect extracted text; use the same flag on every window. Configured OCR enablement and resource limits still apply. Source files are limited to 32 MiB. metadata reports OCR status and source_version. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in DocumentInput) (*mcp.CallToolResult, app.DocumentResult, error) {
-		out, err := a.ReadDocumentWithOCR(ctx, in.Path, in.Offset, in.MaxChars, in.ForceOCR)
-		return nil, out, err
-	})
+	registerFileTools(toolTarget{server: server}, a)
 	fetchDescription := "Fetch exact original file bytes, including binary PDF/Office/image files, as base64 batches. max_bytes defaults to 65536, capped at 262144; source limit 32 MiB. Reassemble decoded data locally, following next_offset until complete. Send the first response's version as expected_version on every subsequent batch to reject changed files. This does not create a chat attachment automatically. Read-only."
 	if a.LinksEnabled() {
 		fetchDescription = strings.Replace(fetchDescription, "automatically.", "automatically; to let the user see or save the file, use download_link instead.", 1)
@@ -492,10 +451,60 @@ func buildMCPServer(a *app.App, approval *upgradeApproval, uploads ...*uploadPag
 	return server
 }
 
-func buildPrivateHandler(server *mcp.Server, token string, a *app.App) http.Handler {
+func registerFileTools(target toolTarget, a *app.App) {
+	searchDescription := "Search indexed NAS files using keywords and meaning. Set photos=true for visual photo search, describing what the photo shows. Results include source paths and page/section locations. If the user names a file or this search misses it, use find_files to match live filename and folder terms. Read-only."
+	if !target.hermes && a.LinksEnabled() {
+		searchDescription = strings.Replace(searchDescription, " Read-only.", " To show the user a result, such as a photo, call download_link with its path. Read-only.", 1)
+	}
+	if !target.hermes && os.Getenv("NAS_SYNOLOGY_PHOTOS_SOCKET") != "" {
+		searchDescription += " For photos of a named person, use photos_people and photos_for_person; photos=true is the separate experimental visual-search index."
+	}
+	addSharedTool(target, &mcp.Tool{Name: "search", Description: searchDescription}, func(ctx context.Context, req *mcp.CallToolRequest, in SearchInput) (*mcp.CallToolResult, app.SearchResult, error) {
+		if in.Limit == 0 {
+			in.Limit = 10
+		}
+		out, err := a.Search(ctx, in.Query, in.Prefix, in.Photos, in.Limit)
+		return nil, out, err
+	})
+
+	addSharedTool(target, &mcp.Tool{Name: "find_files", Description: "Find files by live filename and relative folder path, independently of indexing, OCR and semantic models. All whitespace-separated query terms must occur literally in the path, ignoring case; no regex. Includes unsupported file formats and failed document extractions. prefix is a relative, case-sensitive path prefix. limit defaults to 20, capped at 100. Searches at most 100000 entries or 5 seconds; truncated/warning explains incomplete searches. Known excluded directories, hidden entries and symlinks are skipped. Use list_folders to discover folder names without a query. Use this when the user names a file or content search misses it. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in FindInput) (*mcp.CallToolResult, app.FindResult, error) {
+		out, err := a.FindFiles(ctx, in.Query, in.Prefix, in.Limit)
+		return nil, out, err
+	})
+	addSharedTool(target, &mcp.Tool{Name: "list_folders", Description: "List direct child folders from live authorized NAS sources, including empty folders. Start with path omitted to see allowed top-level folders, then pass a returned relative folder path to go one level deeper. Does not list files or expose denied, hidden, excluded, or symlink folders. limit defaults to 20 and is capped at 100; truncated/warning signals incomplete results. Read-only.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, req *mcp.CallToolRequest, in FolderInput) (*mcp.CallToolResult, app.FolderResult, error) {
+		out, err := a.ListFolders(ctx, in.Path, in.Limit)
+		return nil, out, err
+	})
+	addSharedTool(target, &mcp.Tool{Name: "browse", Description: "List indexed files and metadata. Prefix is a relative source path, such as Documents/Example/. Use list_folders for live folder navigation, including empty folders. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in BrowseInput) (*mcp.CallToolResult, BrowseOutput, error) {
+		if in.Limit == 0 {
+			in.Limit = 50
+		}
+		files, err := a.Browse(in.Prefix, in.Limit)
+		return nil, BrowseOutput{Files: files}, err
+	})
+	readDescription := "Read up to 65536 bytes from a text/code file inside configured NAS shares. Use read_document for full extracted PDF/Office content or fetch_file for original bytes. Read-only."
+	if target.hermes {
+		readDescription = "Read up to 65536 bytes from a text/code file inside configured NAS shares. Use read_document for full extracted PDF/Office content. Read-only."
+	}
+	addSharedTool(target, &mcp.Tool{Name: "read_file", Description: readDescription}, func(ctx context.Context, req *mcp.CallToolRequest, in ReadInput) (*mcp.CallToolResult, ReadOutput, error) {
+		if in.MaxBytes == 0 {
+			in.MaxBytes = 16384
+		}
+		text, err := a.ReadFile(in.Path, in.MaxBytes)
+		return nil, ReadOutput{in.Path, text}, err
+	})
+
+	addSharedTool(target, &mcp.Tool{Name: "read_document", Description: "Read the full extracted text of a PDF, Office document, or text/code file in character windows, including OCR of scanned PDF pages when enabled. offset is a Unicode character offset; max_chars defaults to 12000, capped at 20000. Follow next_offset until complete. Set force_ocr=true to retry PDF pages with suspect extracted text; use the same flag on every window. Configured OCR enablement and resource limits still apply. Source files are limited to 32 MiB. metadata reports OCR status and source_version. Read-only."}, func(ctx context.Context, req *mcp.CallToolRequest, in DocumentInput) (*mcp.CallToolResult, app.DocumentResult, error) {
+		out, err := a.ReadDocumentWithOCR(ctx, in.Path, in.Offset, in.MaxChars, in.ForceOCR)
+		return nil, out, err
+	})
+}
+
+func buildPrivateHandler(server *mcp.Server, token string, a *app.App, mem *memorySetup) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", app.Protect(token, handler))
+	registerHermes(mux, token, a, mem)
 	mux.Handle("/download/", hardenDownloads(http.HandlerFunc(a.ServeLink), a.LinkKnown, log.Default()))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); fmt.Fprint(w, "ok") })
 	return mux

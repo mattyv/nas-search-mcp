@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:8082:8082"
     environment:
       NAS_TOKEN: ${NAS_TOKEN:?Set a random token of at least 24 characters in .env}
+      NAS_HERMES_TOKEN: "${NAS_HERMES_TOKEN:-}"
       NAS_LISTEN: ":8080"
       NAS_OAUTH_LISTEN: ":8082"
       NAS_OAUTH_ISSUER: "${NAS_OAUTH_ISSUER:-}"

@@ -3,6 +3,11 @@ include "../core/Core.dfy"
 module CoreTests {
   import opened C = Core
   method Main() {
+    expect !HermesToken("", "owner");
+    expect !HermesToken("12345678901234567890123456789012", "12345678901234567890123456789012");
+    expect HermesToken("12345678901234567890123456789012", "owner");
+    expect HermesTool("search") && HermesTool("hunch_recall");
+    expect !HermesTool("hunch_save") && !HermesTool("upgrade_from_main") && !HermesTool("future");
     expect HunchRate(2, 1, 1, 2) == (4,4,true);
     expect !HunchRate(0, 0, -1, 2).2;
     expect !HunchRate(0, 0, 0, 0).2;

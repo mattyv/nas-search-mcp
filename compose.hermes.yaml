@@ -1,0 +1,45 @@
+# Separate project so a NAS service upgrade never replaces this upstream image.
+services:
+  gateway:
+    image: docker.io/nousresearch/hermes-agent:v1.0.3@sha256:e9dd9c02a6545a48f0f3d2c8540dfd5f84d1b2666bb14072adafacbaeaf4149d
+    user: "10000:10000"
+    init: true
+    entrypoint: ["/opt/hermes/.venv/bin/hermes"]
+    command: ["gateway", "run", "--no-supervise"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpu_shares: 128
+    tmpfs:
+      - /tmp:size=48m,mode=1777
+    environment:
+      HOME: /opt/data
+      HERMES_HOME: /opt/data
+      XDG_RUNTIME_DIR: /opt/data/run
+      NAS_HERMES_TOKEN: "${NAS_HERMES_TOKEN:?Run scripts/hermes.sh first}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_ALLOWED_USERS: "${TELEGRAM_ALLOWED_USERS:-}"
+      TELEGRAM_ALLOWED_CHATS: "${TELEGRAM_ALLOWED_USERS:-}"
+      TELEGRAM_GUEST_MODE: "false"
+      TELEGRAM_ALLOW_BOTS: "false"
+      TELEGRAM_ALLOW_ALL_USERS: "false"
+      GATEWAY_ALLOW_ALL_USERS: "false"
+      NO_PROXY: nas-search,localhost,127.0.0.1
+      no_proxy: nas-search,localhost,127.0.0.1
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - state:/opt/data
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  state:
+networks:
+  default:
+    external: true
+    name: nas-search_default
