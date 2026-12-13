@@ -177,6 +177,7 @@ func memoryTool(name string) bool {
 	switch name {
 	case "context_open", "journal_append", "journal_search", "checkpoint_save", "memory_search", "memory_correct", "memory_forget",
 		"hunch_schema", "hunch_self_test", "hunch_batch",
+		"hunch_delete_preview", "hunch_delete", "hunch_delete_prefix",
 		"hunch_save", "hunch_recall", "hunch_history", "hunch_search", "hunch_observe", "hunch_investigate":
 		return true
 	}

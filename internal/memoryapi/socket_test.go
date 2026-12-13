@@ -344,7 +344,7 @@ func TestHunchSocket(t *testing.T) {
 
 func TestHunchEditorIsOwnerOnly(t *testing.T) {
 	c, _ := serve(t, realStore(t), []string{"personal"})
-	for _, op := range []string{"edit", "delete", "detail"} {
+	for _, op := range []string{"edit", "delete", "detail", "delete_confirm", "delete_review", "delete_apply"} {
 		_, err := c.Hunch(t.Context(), []string{"personal"}, memoryapi.HunchRequest{Op: op, Scope: "personal", Key: "one"})
 		if !errors.Is(err, memoryapi.ErrScope) {
 			t.Errorf("operation %s should be private, got %v", op, err)

@@ -29,11 +29,12 @@ type Config struct {
 }
 
 type Store struct {
-	db       *sql.DB
-	path     string
-	acceptAt int
-	rejectAt int
-	now      func() time.Time
+	deletions deleteIntents
+	db        *sql.DB
+	path      string
+	acceptAt  int
+	rejectAt  int
+	now       func() time.Time
 }
 
 var _ memoryapi.Store = (*Store)(nil)

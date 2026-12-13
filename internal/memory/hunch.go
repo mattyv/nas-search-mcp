@@ -40,9 +40,25 @@ type hunchRequest = memoryapi.HunchRequest
 type hunchItem = memoryapi.HunchItem
 
 func (s *Store) Hunch(ctx context.Context, roots []string, r hunchRequest) (memoryapi.HunchResult, error) {
+	if r.Op == "delete_stage" || r.Op == "delete_review" || r.Op == "delete_apply" {
+		return s.pendingDeletion(ctx, roots, r)
+	}
 	var out memoryapi.HunchResult
 	if err := writeScope(r.Scope, roots); err != nil {
 		return out, err
+	}
+	// A preview must be read-only. Even confirmation touches only the
+	// approved targets, without triggering unrelated scratch expiry.
+	if r.Op == "delete_preview" || r.Op == "delete_confirm" {
+		err := s.tx(ctx, func(q queryer) error {
+			var err error
+			out, err = s.hunchDeletion(ctx, q, r)
+			return err
+		})
+		if err != nil {
+			return memoryapi.HunchResult{}, err
+		}
+		return out, nil
 	}
 	if r.Op != "search" && r.Op != "batch" && !hunchLabel(r.Key, 160) {
 		return out, invalid("supply a valid component key")

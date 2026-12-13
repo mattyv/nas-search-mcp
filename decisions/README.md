@@ -923,3 +923,13 @@ Pin actions and base images, limit CI permissions and refresh deliberately. Defa
 A single head check cannot account for earlier commits or the original commits behind a squash. Walk the parent graph from a fixed SHA, require the original root and the v0.2.2 baseline, and check both GitHub attribution fields. Retain nine exact historical Claude commit IDs to preserve published history. Never extend this exception to new commits. Permit GitHub web-flow as committer for owner-authored changes.
 
 Check original PR lists for the baseline and each later squash in CI and the release command. Use the same history adapter in the standalone host worker. It runs without candidate binaries or the Go runtime. GitHub metadata and pagination are covered by adapter tests in tests_install. The cost is extra read calls and a fail-closed release if GitHub cannot supply evidence. Account attribution accepts unsigned commits and cannot prove personal authorship.
+
+## D067 — Let MCP request Hunch cleanup while keeping deletion private
+
+**Status** Accepted for implementation. Browser routing on a physical NAS remains to be verified.
+
+The assistant can preview an exact key or a literal folder prefix and request a short-lived link. Fresh OAuth sign-in opens a separate, one-use review in the private Tailscale editor. This requires access to both listeners. The owner reviews the live selection and types the exact target. The memory socket cannot review, confirm or apply a deletion. No public handler receives deletion authority.
+
+Bind the request to the exact scope, selector, current versions, revision counts and dependency links. Limit previews to 50 keys and 200 distinct directed links to bound work on the NAS. Reject oversized selections without truncation. Recompute the digest and check external consumers in the same SQLite transaction as erasure. Preserve D064 audit markers and existing backups. Preview does not trigger unrelated scratch cleanup.
+
+Dafny checks selection, size limits, approval eligibility and dependency rules. Adapter tests cover authenticated routing, private owner checks, escaping, replay, expiry, changing selections, transaction rollback and scope isolation. A loopback test exercises MCP through OAuth and the memory socket to a simulated owner request.

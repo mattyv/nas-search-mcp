@@ -8,6 +8,11 @@ import (
 
 // HunchRequest addresses one exact scope. Op is fixed by the MCP tool.
 type HunchRequest struct {
+	Prefix       string `json:"prefix,omitempty"`
+	DeleteDigest string `json:"delete_digest,omitempty"`
+	DeleteToken  string `json:"delete_token,omitempty"`
+	Confirm      string `json:"confirm,omitempty"`
+
 	Verified  bool            `json:"verified,omitempty"`
 	StaleOnly bool            `json:"stale_only,omitempty"`
 	Batch     []HunchRequest  `json:"batch,omitempty"`
@@ -28,7 +33,27 @@ type HunchRequest struct {
 	Inputs    map[string]int  `json:"inputs,omitempty"`
 }
 
+type HunchDeleteItem struct {
+	Key        string         `json:"key"`
+	Version    int            `json:"version"`
+	Revisions  int            `json:"revisions"`
+	Inputs     map[string]int `json:"inputs,omitempty"`
+	Dependents []string       `json:"dependents,omitempty"`
+	Blockers   []string       `json:"blockers,omitempty"`
+}
+
+type HunchDeletePreview struct {
+	Scope  string            `json:"scope"`
+	Key    string            `json:"key,omitempty"`
+	Prefix string            `json:"prefix,omitempty"`
+	Digest string            `json:"digest"`
+	Items  []HunchDeleteItem `json:"items"`
+}
+
 type HunchResult struct {
+	DeletePreview *HunchDeletePreview `json:"delete_preview,omitempty"`
+	DeleteToken   string              `json:"delete_token,omitempty"`
+
 	Dependents []string        `json:"dependents,omitempty"`
 	More       bool            `json:"more,omitempty"`
 	Items      []HunchItem     `json:"items"`

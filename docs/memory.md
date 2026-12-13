@@ -201,6 +201,22 @@ Open **Hunch** in the private memory editor at `/hunch`. Select the exact scope 
 - **Experiments** compares two saved keys or loads a working example. Change a cost or edit the JSON under **What if?**, then run a simulation. The original comparison stays visible. Simulations never save evidence.
 - **Diagnostics** runs the same example as `hunch_self_test` and shows the input schemas. The check writes nothing. Local triage has expected loss 11 and perfect information is worth 10. Cache replay gains about 0.780 bits, yet both outcomes lead to local triage, leaving a net loss of 1. The vendor probe gains about 0.346 bits and saves 6.74 units centrally or 4.225 in the worst case.
 
+### Request Hunch deletion through MCP
+
+Refresh the tool list after upgrading. To check a group without changing anything, try this request.
+
+> Use hunch_delete_preview with prefix smoketest/2026-12-13/ in my personal scope. Show the keys, revision totals and blocking dependencies. Stop after the preview.
+
+- `hunch_delete_preview` accepts one `key` or one `prefix`. It shows versions, revision counts, inputs and direct dependents. No approval is created.
+- `hunch_delete` requests removal of one exact `key`, including all its revisions.
+- `hunch_delete_prefix` requests the whole matching group. Use a literal, case-sensitive folder prefix ending in a slash, such as `demo/`. It includes subfolders and leaves `demo-old/` alone. Wildcards have no special meaning. Empty prefixes and a lone slash are refused.
+
+Each call uses one exact `scope`, defaulting to the connection's scope. A request can cover up to 50 keys and 200 links. For larger groups choose a narrower prefix. Internal links are allowed. A current dependent outside the selection blocks the request. Review the listed dependents and update their inputs if appropriate.
+
+**Only the owner can finish deletion.** Both request tools generate a fresh preview. A blocked request returns no link. Otherwise, open the five-minute approval link on a device with private Tailscale access and sign in through the NAS OAuth page. The browser continues to your private Memory editor. Check the scope, components and versions, type the exact key or prefix including the final slash, then tap **Delete permanently**. You have five minutes to finish this private review. Closing the page without confirming leaves the records alone.
+
+The request requires an authenticated MCP connection, configured OAuth and the private HTTPS editor. The preview also works without browser approval configured. If the selection or its current links change, request a new preview. The store rechecks the selection and removes all selected live revisions in one transaction. Existing backups and exports can retain copies. Ordinary notes and original NAS files are unaffected.
+
 ### Reduce round trips and keep tests temporary
 
 Call `hunch_batch` with one optional scope and 1–12 ordered operations. Each uses the fields of `hunch_save` or `hunch_observe` plus an `op` field. If any write fails, all writes in that batch roll back. This saves calls without changing the endpoint's rate limits.
