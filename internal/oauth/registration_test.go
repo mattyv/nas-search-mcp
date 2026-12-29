@@ -502,3 +502,60 @@ func TestRegistrationRealHTTPMetadataReturnsPublicClient(t *testing.T) {
 		t.Fatalf("public HTTP registration: %d %s", r.StatusCode, data)
 	}
 }
+
+func TestRegisteredRefreshDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		redirect string
+		rolling  bool
+	}{
+		{"http://127.0.0.1:12345/callback", true},
+		{"http://[::1]:12345/callback", true},
+		{"https://claude.ai/api/mcp/auth_callback", false},
+	} {
+		t.Run(tc.redirect, func(t *testing.T) {
+			s := registrationServer(t)
+			client := registerClient(t, s, tc.redirect)
+			code, verifier := registeredCode(t, s, client, tc.redirect, scope)
+			exchange := func(form url.Values) string {
+				t.Helper()
+				form.Set("client_id", client)
+				form.Set("resource", s.resource())
+				w := registeredToken(s, form)
+				var token tokenGrant
+				if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &token) != nil || token.RefreshToken == "" || token.ExpiresIn != 600 {
+					t.Fatalf("unexpected token response, status %d", w.Code)
+				}
+				return token.RefreshToken
+			}
+			refresh := exchange(url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {tc.redirect}, "code_verifier": {verifier}})
+			setDeadline := func(deadline int64) {
+				t.Helper()
+				if _, err := s.db.Exec("UPDATE oauth_grants SET expires=? WHERE hash=?", deadline, hash(refresh)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rotate := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}}
+			near := time.Now().Add(time.Minute).Unix()
+			setDeadline(near)
+			start := time.Now()
+			refresh = exchange(rotate)
+			var deadline int64
+			if err := s.db.QueryRow("SELECT expires FROM oauth_grants WHERE hash=?", hash(refresh)).Scan(&deadline); err != nil {
+				t.Fatal(err)
+			}
+			if tc.rolling {
+				const week = 7 * 24 * time.Hour
+				if deadline < start.Add(week).Unix() || deadline > time.Now().Add(week).Unix() {
+					t.Fatal("local renewal did not grant another week")
+				}
+			} else if deadline != near {
+				t.Fatal("hosted client deadline changed")
+			}
+			setDeadline(time.Now().Unix())
+			rotate.Set("refresh_token", refresh)
+			if w := registeredToken(s, rotate); w.Code != 400 {
+				t.Fatal("expired refresh credential revived")
+			}
+		})
+	}
+}

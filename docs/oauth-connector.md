@@ -61,6 +61,16 @@ capacity for new clients; it cannot displace active registrations or disable the
 existing pre-registered client. Retry after pending registrations expire. The
 owner's existing revoke-all operation also removes dynamic registrations.
 
+### Staying signed in on a local client
+
+Local clients such as a Claude Code helper can renew automatically if they
+register a single HTTP callback on `127.0.0.1` or `::1` and request refresh
+tokens. Each successful renewal starts another seven days. Opening the editor
+alone does not extend that window. After seven days without renewal, or after
+revocation, sign in again. An upgrade cannot restore expired credentials.
+Access tokens still last ten minutes. Other MCP registrations keep the fixed
+seven-day refresh deadline from sign-in.
+
 A discovery response alone does not prove a new connection works. Test from an
 empty client store through registration, password consent, PKCE exchange and an
 authenticated tool call. The regression suite also exercises this flow with the
