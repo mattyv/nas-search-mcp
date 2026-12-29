@@ -202,6 +202,13 @@ func (_static *CompanionStruct_Default___) SynologyPhotosAllowed(configured bool
 		return !(_dafny.Companion_Sequence_.Contains(deny, _0_path)) || (!(Companion_Default___.PhotoDenyPath(_0_path)))
 	}))
 }
+func (_static *CompanionStruct_Default___) OAuthRefreshExpiry(now _dafny.Int, expires _dafny.Int, count _dafny.Int, scheme _dafny.Sequence, host _dafny.Sequence) _dafny.Int {
+	if ((((expires).Cmp(now) > 0) && ((count).Cmp(_dafny.One) == 0)) && (_dafny.Companion_Sequence_.Equal(scheme, _dafny.UnicodeSeqOfUtf8Bytes("http")))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("127.0.0.1"), _dafny.UnicodeSeqOfUtf8Bytes("::1"))).Contains(host)) {
+		return (now).Plus(Companion_Default___.OAuthWeek())
+	} else {
+		return expires
+	}
+}
 func (_static *CompanionStruct_Default___) ValidOAuthRegistration(redirectCount _dafny.Int, publicAuth bool, grantsOK bool, responseOK bool, scopeOK bool, redirectsOK bool) bool {
 	return (((((((_dafny.One).Cmp(redirectCount) <= 0) && ((redirectCount).Cmp(_dafny.IntOfInt64(4)) <= 0)) && (publicAuth)) && (grantsOK)) && (responseOK)) && (scopeOK)) && (redirectsOK)
 }
@@ -962,6 +969,9 @@ func (_static *CompanionStruct_Default___) HunchSelfTest(name _dafny.Sequence, v
 }
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
+}
+func (_static *CompanionStruct_Default___) OAuthWeek() _dafny.Int {
+	return (((_dafny.IntOfInt64(7)).Times(_dafny.IntOfInt64(24))).Times(_dafny.IntOfInt64(60))).Times(_dafny.IntOfInt64(60))
 }
 func (_static *CompanionStruct_Default___) ClipFlavour() _dafny.Sequence {
 	return _dafny.UnicodeSeqOfUtf8Bytes(";clip")

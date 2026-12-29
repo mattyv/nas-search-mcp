@@ -5,6 +5,10 @@ import (
 	"github.com/mattyv/nas-search-mcp/generated/core/dafny"
 )
 
+func OAuthRefreshExpiry(now, expires int64, count int, scheme, host string) int64 {
+	return core.Companion_Default___.OAuthRefreshExpiry(dafny.IntOfInt64(now), dafny.IntOfInt64(expires), dafny.IntOf(count), str(scheme), str(host)).Int64()
+}
+
 // ValidOAuthRegistration requires the bounded redirect list and every checked
 // protocol condition. URL parsing and the checks producing these flags remain
 // responsibilities of the OAuth adapter.

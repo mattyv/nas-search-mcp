@@ -247,6 +247,20 @@ module Core {
       !SynologyPhotosAllowed(configured, allow, newDeny)
   {}
 
+  const OAuthWeek: int := 7 * 24 * 60 * 60
+
+  function OAuthRefreshExpiry(now: int, expires: int, count: int, scheme: string, host: string): int
+    ensures expires <= now ==> OAuthRefreshExpiry(now, expires, count, scheme, host) == expires
+    ensures OAuthRefreshExpiry(now, expires, count, scheme, host) != expires ==>
+      count == 1 && scheme == "http" && host in {"127.0.0.1", "::1"} &&
+      OAuthRefreshExpiry(now, expires, count, scheme, host) == now + OAuthWeek
+    ensures expires > now && count == 1 && scheme == "http" && host in {"127.0.0.1", "::1"} ==>
+      OAuthRefreshExpiry(now, expires, count, scheme, host) == now + OAuthWeek
+  {
+    if expires > now && count == 1 && scheme == "http" && host in {"127.0.0.1", "::1"}
+    then now + OAuthWeek else expires
+  }
+
   // The protocol adapter computes each flag from its strict request validation.
   // This policy proves that none of those checks may be omitted at admission.
   function ValidOAuthRegistration(redirectCount: int, publicAuth: bool, grantsOK: bool,

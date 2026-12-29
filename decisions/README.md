@@ -943,3 +943,13 @@ A browser can enforce the sign-in form's destination restriction across redirect
 End Hunch sign-in with a page that links to the validated, session-bound approval path. The extra tap starts a new navigation without widening the destinations allowed for password or passkey submission. Keep the private review token in the redirect header, preserve the five-minute limits and require typed owner confirmation. Other sign-in destinations keep their existing redirects.
 
 Enable the sign-in passkey button only after its handler is ready. Hide the previous error on retry and avoid claiming every invalid response has expired.
+
+## D069 — Keep active local MCP sessions signed in
+
+**Status** Accepted for implementation. Live NAS validation remains pending.
+
+Previously, every replacement refresh token inherited the deadline set seven days after consent. Active users had to sign in weekly. Give a successful renewal another seven days when the dynamic registration has exactly one HTTP callback on `127.0.0.1` or `::1`. This covers local Claude Code helpers. Hosted, mixed and preconfigured clients keep their fixed deadline.
+
+A client that keeps renewing can stay signed in indefinitely. The callback identifies a registration type and does not prove device identity. A stolen current credential could also sustain access. Keep ten-minute access tokens, single-use rotation, owner revocation and the original expiry on consumed credentials. Replay while a consumed credential is retained revokes the family. Once it expires, reuse fails without revoking newer credentials. The existing grant limit and cleanup still apply. No schema changes are needed.
+
+`TestRegisteredRefreshDeadline` failed for both loopback addresses before the change and passed afterward. It also checks hosted expiry and refusal after inactivity. Dafny proves the deadline rule in `OAuthRefreshExpiry`. Go tests exercise the unverified URL, clock, HTTP and database adapters.

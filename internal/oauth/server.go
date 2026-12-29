@@ -489,7 +489,8 @@ func (s *Server) exchange(client string, v url.Values) (tokenGrant, int, string)
 		}
 		return tokenGrant{}, 400, "invalid_grant"
 	}
-	if expires <= time.Now().Unix() || resource != s.clientResource(client) {
+	now := time.Now()
+	if expires <= now.Unix() || resource != s.clientResource(client) {
 		return tokenGrant{}, 400, "invalid_grant"
 	}
 	if kind == "code" {
@@ -501,7 +502,7 @@ func (s *Server) exchange(client string, v url.Values) (tokenGrant, int, string)
 		if subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(challenge)) != 1 {
 			return tokenGrant{}, 400, "invalid_grant"
 		}
-		expires = time.Now().Add(7 * 24 * time.Hour).Unix()
+		expires = now.Add(7 * 24 * time.Hour).Unix()
 	}
 	access, e := randomToken()
 	if e != nil {
@@ -521,6 +522,15 @@ func (s *Server) exchange(client string, v url.Values) (tokenGrant, int, string)
 		_, e = tx.Exec("INSERT INTO oauth_grants(hash,kind,client,redirect,challenge,resource,family,expires) VALUES(?, 'access', ?, '', '', ?, ?, ?)", hash(access), client, resource, family, time.Now().Add(10*time.Minute).Unix())
 	}
 	if e == nil && refresh != "" {
+		// Keep the consumed credential's original replay deadline. Only the
+		// replacement can receive a new inactivity window.
+		if registration != nil && kind == "refresh" {
+			callback, err := url.Parse(registration.RedirectURIs[0])
+			if err != nil {
+				return tokenGrant{}, 500, "server_error"
+			}
+			expires = policy.OAuthRefreshExpiry(now.Unix(), expires, len(registration.RedirectURIs), callback.Scheme, callback.Hostname())
+		}
 		_, e = tx.Exec("INSERT INTO oauth_grants(hash,kind,client,redirect,challenge,resource,family,expires) VALUES(?, 'refresh', ?, '', '', ?, ?, ?)", hash(refresh), client, resource, family, expires)
 	}
 	if e == nil && registration != nil {

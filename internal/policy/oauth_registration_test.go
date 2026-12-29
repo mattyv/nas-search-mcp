@@ -57,3 +57,21 @@ func TestOAuthClientCapacityRejectsFullOrInvalidState(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuthRefreshExpiryKeepsFixedDeadlines(t *testing.T) {
+	for _, tc := range []struct {
+		count        int
+		scheme, host string
+		expires      int64
+	}{
+		{2, "http", "127.0.0.1", 101},
+		{1, "https", "127.0.0.1", 101},
+		{1, "http", "127.0.0.1.example", 101},
+		{1, "http", "::1", 100},
+		{1, "http", "127.0.0.1", 99},
+	} {
+		if got := OAuthRefreshExpiry(100, tc.expires, tc.count, tc.scheme, tc.host); got != tc.expires {
+			t.Errorf("changed fixed deadline for %+v to %d", tc, got)
+		}
+	}
+}
