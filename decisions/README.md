@@ -963,3 +963,18 @@ Include the RoutineClock module in the core so Go uses the existing generation p
 Use integer milliseconds and round up only for display. Manual starts require the current revision. A running activity also requires explicit confirmation. The caller supplies running state independently of the deadline so a paused activity can remain protected. This predicate does not apply a command, authenticate a confirmation or make the eventual write atomic.
 
 With zero and always-allow placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed three postconditions. With the rules implemented, four obligations verified with zero errors. `scripts/build-core.sh` passed and `go test -tags sqlite_fts5 ./internal/policy -run TestClockVectors` passed nine shared examples. The Kotlin JVM test passed the same examples. Physical device validation is pending.
+
+## D071 — Resolve overlapping routines on the NAS and share timed commands
+
+**Status** Accepted for the rule layer. Both Android variants from D070 subsequently passed on the reference tablet. Storage, parent authorization and calendar imports remain separate integration work.
+
+Resolve already dated, half-open intervals using seven priorities, from weekday through temporary intervention. Use the original activity and deadline after an override expires. Idle gaps have no source. Reject overlapping inputs at the same priority instead of relying on insertion order. This tie policy is provisional. The resolver scans small windows and checks pairs of entries. Measure larger calendars before deploying on the NAS.
+
+For local timed starts and extensions, the caller supplies the next hard cutoff and the fixed durations or essential minima of the steps before it, in milliseconds. A timer ending at the cutoff has no room to extend. A request that exceeds the available time returns the largest feasible offer and leaves the entire timer unchanged. A separate request can accept that offer. Apply requires a fresh revision and a positive command ID. Successful changes append that ID and advance the revision once. Keeping applied IDs across restarts and committing atomically are responsibilities of the eventual journal. A confirmation flag represents an already authenticated choice.
+
+### Evidence
+
+- With placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed four preparation and extension contracts, then five command contracts. The completed module verifies nine obligations, including replay. Invalid histories initially changed the timer in `go test -tags sqlite_fts5 ./internal/policy -run 'TestClockCommands/.*History'`. Both cases now reject the command.
+- `.tools/dafny/dafny verify core/RoutineSchedule.dfy` first rejected four placeholder results and later an incomplete disjointness proof. Eleven obligations now verify, including termination, unique selection independent of input order, isolation, positive segments and non-overlap.
+- In an isolated copy, a deliberately broken replacement predicate passed the old explicit file list with 168 verified. Verifying every module caught the error. `scripts/build-core.sh` now checks all top-level core files and reports 188 verified with zero errors before translation. The executable core suite passed.
+- `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed with real generated Go. The fixtures cover nine countdown and permission examples and 21 timed commands including replay. NAS-only examples cover all seven priorities, nested overrides, gaps, touching endpoints, reversed input order and rejection of invalid schedules.

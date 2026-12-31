@@ -4,7 +4,7 @@ project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
 dafny_bin="${DAFNY:-$project_root/.tools/dafny/dafny}"
 export PATH="$project_root/.tools/bin:$PATH"
-"$dafny_bin" verify core/Core.dfy core_tests/CoreTests.dfy
+"$dafny_bin" verify core/*.dfy core_tests/CoreTests.dfy
 translation_dir="$(mktemp -d)"
 trap 'rm -rf "$translation_dir"' EXIT
 "$dafny_bin" translate go core_tests/CoreTests.dfy --include-runtime \

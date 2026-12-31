@@ -1,0 +1,22 @@
+# name activity started ends revision applied now command expected kind target amount confirmed cutoff minima status offer activity started ends revision applied
+offerFive 1 0 900000 4 2,3 600000 5 4 extend 0 600000 false 1800000 120000,480000 offer 300000 1 0 900000 4 2,3
+acceptFive 1 0 900000 4 2,3 600000 6 4 extend 0 300000 false 1800000 120000,480000 applied 0 1 0 1200000 5 2,3,6
+fixedDeadline 1 0 900000 4 - 600000 6 4 extend 0 1 false 900000 - offer 0 1 0 900000 4 -
+lastMillisecond 1 0 900000 4 - 899999 6 4 extend 0 1 false 900001 - applied 0 1 0 900001 5 6
+expired 1 0 900000 4 - 900000 6 4 extend 0 1 false 1800000 - invalid 0 1 0 900000 4 -
+zero 1 0 900000 4 - 1 6 4 extend 0 0 false 1800000 - invalid 0 1 0 900000 4 -
+negative 1 0 900000 4 - 1 6 4 extend 0 -1 false 1800000 - invalid 0 1 0 900000 4 -
+badMinimum 1 0 900000 4 - 1 6 4 extend 0 1 false 1800000 1,-2 invalid 0 1 0 900000 4 -
+noRoom 1 0 900000 4 - 1 6 4 extend 0 1 false 900001 2 invalid 0 1 0 900000 4 -
+departure 1 0 900000 4 2 600000 6 4 start 2 1200000 false 1800000 - conflict 0 1 0 900000 4 2
+confirmed 1 0 900000 4 2 600000 6 4 start 2 1200000 true 1800000 - applied 0 2 600000 1200000 5 2,6
+staleConfirmation 1 0 900000 5 2 600000 6 4 start 2 1200000 true 1800000 - stale 0 1 0 900000 5 2
+replay 2 600000 1200000 6 2,6,7 610000 6 6 extend 0 300000 false 1800000 - duplicate 0 2 600000 1200000 6 2,6,7
+idle 0 0 0 0 - 100 1 0 start 2 200 false 300 100 applied 0 2 100 200 1 1
+tooLate 0 0 0 0 - 100 1 0 start 2 201 false 300 100 invalid 0 0 0 0 0 -
+instant 0 0 0 0 - 100 1 0 start 2 100 false 300 - invalid 0 0 0 0 0 -
+malformed 1 99 99 1 - 99 5 1 extend 0 10 false 300 - invalid 0 1 99 99 1 -
+maximum 1 0 10 9223372036854775807 - 2 5 9223372036854775807 extend 0 1 false 100 - invalid 0 1 0 10 9223372036854775807 -
+wide 1 0 9223372036854775806 1 - 2 5 1 extend 0 9223372036854775807 false 9223372036854775807 - offer 1 1 0 9223372036854775806 1 -
+badHistory 1 0 100 3 2,-7 2 8 3 extend 0 1 false 200 - invalid 0 1 0 100 3 2,-7
+impossibleHistory 1 0 100 1 2,3 2 8 1 extend 0 1 false 200 - invalid 0 1 0 100 1 2,3

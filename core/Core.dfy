@@ -1,4 +1,5 @@
 include "RoutineClock.dfy"
+include "RoutineSchedule.dfy"
 
 module Core {
   predicate TermAt(text: string, term: string, start: nat)
