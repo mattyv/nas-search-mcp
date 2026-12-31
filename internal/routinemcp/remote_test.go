@@ -193,3 +193,19 @@ func TestOneOffInvalidFieldsLeaveClockIdle(t *testing.T) {
 	c.check(t, "routine_adjust", `{"id":"bad","revision":0,"action":"cancel","minutes":5}`, `"status":"invalid"`)
 	c.check(t, "routine_state", "{}", `"Revision":0`)
 }
+
+func TestUnresponsiveSocketReleasesClockWorker(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "silent.sock")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	p := remotePlanner{socket: socket, allowed: func(context.Context) bool { return true }}
+	_, err = p.call(ctx, "routine_state", struct{}{}, &timerReply{})
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("clock must fail before caller deadline: %v, %v", err, ctx.Err())
+	}
+}

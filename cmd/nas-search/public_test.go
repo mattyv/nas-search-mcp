@@ -471,3 +471,22 @@ func TestPublicSlowVacuumCallDoesNotBlockStatusOrSearch(t *testing.T) {
 	expectPrompt(t, call("upgrade_status"), "upgrade_status")
 	expectPrompt(t, call("search"), "search")
 }
+
+func TestPublicClockCallsSkipBusyLanes(t *testing.T) {
+	_, call, entered := slowLanes(t, "search", "index_status", "vacuum_map")
+	call("search")
+	call("index_status")
+	call("vacuum_map")
+	waitEntered(t, entered, 3)
+	for _, name := range []string{"routine_state", "routine_timer", "routine_adjust", "routine_week", "routine_template", "routine_schedule"} {
+		expectPrompt(t, call(name), name)
+	}
+}
+
+func TestSlowClockDoesNotBlockSearch(t *testing.T) {
+	_, call, entered := slowLanes(t, "routine_week")
+	call("routine_week")
+	waitEntered(t, entered, 1)
+	expectPrompt(t, call("search"), "search")
+	expectPrompt(t, call("upgrade_status"), "upgrade_status")
+}
