@@ -466,3 +466,10 @@ done
 printf '%s\n' "$image" > "$install_dir/current-image.tmp"
 mv "$install_dir/current-image.tmp" "$install_dir/current-image"
 printf 'Installed %s. HTTP health and authenticated index_status passed. Initial indexing may still be running; inspect status/logs. Credentials remain private in %s/.env.\n' "$image" "$install_dir"
+
+# The clock is a separate, opt-in deployment; search has already passed its checks.
+if [ -f "$install_dir/routine-clock/clock.env" ]; then
+    if ! python3 "$project_dir/scripts/install-clock.py" --directory "$install_dir/routine-clock" --image "$image"; then
+        printf 'Warning: search was installed and passed its checks, but the routine clock update failed. Inspect clock status before relying on the update.\n' >&2
+    fi
+fi

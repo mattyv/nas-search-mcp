@@ -1124,3 +1124,13 @@ The clock container has a separate data directory, non-root user and loopback li
 **Status** Local. The parent page provides an editable 15-minute TV timer through the existing start form. Keep ordinary conflict handling. No recurring rule or scheduling change.
 
 The focused TestTVTimeQuickOption and TestParentScreen checks initially failed because the shortcut and command ID were absent. The full routineweb suite passed with and without race detection. The adapter test uses a fake. On the disposable Go service with temporary SQLite, a second request for 20 minutes returned Keep, Replace and Queue without changing the first deadline or revision. The Android emulator showed the first countdown.
+
+## D085 — Install the clock separately and update enrolled instances with the NAS release
+
+**Status** Locally rehearsed on ARM. Native Intel CI and the first NAS installation remain deployment gates.
+
+Publish a SHA-specific clock tag in the existing package before publishing the main image. Only the initial setup creates private settings, tablet keys and a dedicated Serve route. The existing upgrade worker can invoke the clock installer only when enrolled. Keep search healthy when a separate clock update fails and record clock.status independently. Never treat MCP search upgrade success as proof the clock updated. The default initial parent is the existing editor owner.
+
+- Initial installer cases failed for image validation, configuration and rollback. Hook and workflow examples failed before integration. Setup first lacked its script. A subsequent red check exposed rejection of unrelated Funnel ports. Setup still refuses any occupation of the clock port.
+- Backup tests first lacked the tool. Real WAL and fresh-file restore tests now pass, including refusal to overwrite and invalid schema cleanup. The combined clock, build pin, upgrade and installer pytest selection passed 180 tests and two subtests.
+- The Intel compiler crashed under local emulation. The native ARM image built and ran in a separate local VM. A rehearsal with a local image in place of registry pull exercised the real Docker and HTTP adapters, replacement, backup, restore and a deliberately failed health check. The previous container ID resumed and served the private clock again. Proxy checks used doubles. No production settings or tablet credentials are in the repository.
