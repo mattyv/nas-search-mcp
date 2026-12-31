@@ -51,7 +51,11 @@ func (s *server) editPlanner(w http.ResponseWriter, r *http.Request, actor strin
 	case "invalid":
 		s.showPlanner(w, r, 400, "No changes saved. Check that steps fit before departure, schedules at the same level do not overlap and any template you remove is unused.")
 	case "unavailable":
-		s.showPlanner(w, r, 503, "Could not refresh holidays from 1823. Try again later.")
+		message := "Could not refresh holidays from 1823. Saved dates are unchanged."
+		if change.Action == "school" {
+			message = "Could not verify the AISHK calendar. Saved dates are unchanged. Check the school calendar before trying again."
+		}
+		s.showPlanner(w, r, 503, message)
 	default:
 		unavailable(w)
 	}
@@ -71,7 +75,7 @@ func planChange(f url.Values, actor string) (routine.PlanChange, bool) {
 	}
 	name := strings.TrimSpace(f.Get("template"))
 	switch c.Action {
-	case "holidays":
+	case "holidays", "school":
 		return c, true
 	case "template", "delete-template":
 		c.Template.Name = name
@@ -125,13 +129,17 @@ func readSteps(names, minutes []string) ([]routine.Step, bool) {
 func readRule(f url.Values, name string) (routine.Rule, bool) {
 	rule := routine.Rule{Template: name, Date: f.Get("date")}
 	if f.Has("date") {
-		if _, err := time.Parse(time.DateOnly, rule.Date); err != nil || f.Has("day") || f.Has("skip") || !f.Has("template") {
+		if _, err := time.Parse(time.DateOnly, rule.Date); err != nil || f.Has("day") || f.Has("skip") || f.Has("school") || !f.Has("template") {
 			return rule, false
 		}
 		if name == "" {
 			return rule, true
 		}
 	} else {
+		if f.Has("school") && f.Get("school") != "on" {
+			return rule, false
+		}
+		rule.SkipSchool = f.Has("school")
 		rule.SkipHolidays = f.Has("skip")
 		for _, d := range f["day"] {
 			day, err := strconv.Atoi(d)

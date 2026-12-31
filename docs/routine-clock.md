@@ -33,7 +33,11 @@ Open `/planner` on the parent origin. Save a named template with up to 12 steps,
 
 Saving the same template name updates all its uses. Remove schedules before deleting their template. Date exceptions can replace part of a day or mark the entire day off. Overlapping entries at the same priority are rejected. A change that interrupts a running scheduled step must wait until that step ends.
 
-Use **Refresh holidays** to import public dates from 1823. Only schedules with holiday skipping enabled use the saved dates. A failed refresh preserves the previous list. Add school closures as date exceptions. Refresh is manual. There is no school or personal calendar connection in this preview.
+Use **Refresh holidays** to import public dates from 1823. Only schedules with holiday skipping enabled use the saved dates. A failed refresh preserves the previous list. Use **Refresh school breaks** for the [Australian International School Hong Kong calendar](https://www.aishk.edu.hk/about-aishk/calendar). Enable **Skip AISHK school breaks** on each weekly schedule that should stop during vacations and staff days. Enable both checkboxes for school mornings that also skip Hong Kong public holidays. Date exceptions remain independent. Existing rules keep their prior behaviour until edited.
+
+The school list uses general student dates for 2026 and 2027. The 216 dates include weekends within breaks. In January 2027 the general return is on the 25th. Reception and Prep have orientation on the 26th and start classes on the 27th. Add date exceptions to adjust individual starts. No pupil information is stored by the importer.
+
+Refresh is manual. Both links and PDF digests must match the reviewed versions. If the school revises a file or removes a link, the last saved dates stay in place. Check the school's current page and use date exceptions until the new calendar is reviewed. No dates are extrapolated into 2028. Personal calendars remain disconnected.
 
 The demo database disappears when the process stops. The debug display receives resolved steps while connected. It can continue through the cached week without calculating recurrence locally.
 
@@ -50,9 +54,10 @@ Generate a fresh random credential of at least 32 bytes in a local secret manage
 | routine_week | Read seven local days, templates, rule indices, holiday count and the separate planner revision. |
 | routine_template | Supply expected planner revision, action save or delete and name. Include ordered steps with name and minutes for save. |
 | routine_schedule | Supply expected planner revision, action and index. Append with -1. For a weekly save include template, mask and end_minute. Monday to Friday uses 31. For a day off use date and an explicit empty template. |
+| routine_school | Supply expected planner revision to verify both AISHK calendars and import school closures. Set skip_school on weekly rules independently of skip_holidays. |
 | routine_holidays | Supply expected planner revision to refresh the public 1823 list. This makes an external request. |
 
-On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all six demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.
+On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all seven demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.
 
 ## Disconnected display preview
 

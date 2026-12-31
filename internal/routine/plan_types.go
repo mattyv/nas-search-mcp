@@ -8,6 +8,7 @@ type Week struct {
 	Rules        []Rule
 	Days         []Day
 	HolidayCount int
+	SchoolCount  int
 }
 type Template struct {
 	Name  string
@@ -22,12 +23,14 @@ type Rule struct {
 	Mask         int
 	End          int
 	SkipHolidays bool
+	SkipSchool   bool
 	Date         string
 }
 type Day struct {
-	Date    string
-	Holiday string
-	Steps   []Slot
+	Date        string
+	Holiday     string
+	SchoolBreak string
+	Steps       []Slot
 }
 type Slot struct {
 	Name       string

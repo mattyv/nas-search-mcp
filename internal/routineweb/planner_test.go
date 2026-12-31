@@ -188,3 +188,46 @@ func TestSchoolMorningRoundTrip(t *testing.T) {
 	now = time.Date(2026, 12, 30, 7, 10, 0, 0, hongKong)
 	contains(t, response(t, h, request(parents[0], nil), 200), "Weekly planner", "Get dressed", "13 min", "7:23 AM", "Breakfast")
 }
+
+func TestPlannerSchoolCalendar(t *testing.T) {
+	h, f := plannerHandler(t)
+	f.week.SchoolCount = 91
+	f.week.Days[2].SchoolBreak = "Term break <test>"
+	f.week.Rules[0].SkipSchool = true
+	body := response(t, h, planRequest(nil), 200)
+	contains(t, body, "Skip AISHK school breaks", "Skips AISHK breaks", "First day &lt;2027&gt;", "Term break &lt;test&gt;",
+		"Australian International School Hong Kong", `href="https://www.aishk.edu.hk/about-aishk/calendar"`, "2026", "2027",
+		"25 Jan 2027", "26 Jan", "27 Jan", "Reception", "Prep", "91 dates stored", `value="school"`)
+	if strings.Count(body, `name="school"`) != 2 || strings.Count(body, `name="school" checked`) != 1 {
+		t.Error("only the existing weekly rule should be checked, with no school field on exceptions")
+	}
+	if len(f.writes) != 0 {
+		t.Fatal("loading the planner triggered a calendar import")
+	}
+	form := url.Values{"revision": {"9"}, "action": {"school"}}
+	response(t, h, planRequest(form), 303)
+	if len(f.writes) != 1 || f.writes[0].Action != "school" || f.writes[0].Expected != 9 || f.writes[0].Actor != parents[1] {
+		t.Fatal(f.writes)
+	}
+	f.status = "unavailable"
+	contains(t, response(t, h, planRequest(form), 503), "Could not verify the AISHK calendar", "Saved dates are unchanged")
+}
+
+func TestPlannerSchoolRule(t *testing.T) {
+	h, f := plannerHandler(t)
+	for i, flags := range []string{"", "&school=on", "&skip=on", "&skip=on&school=on"} {
+		form, _ := url.ParseQuery("revision=9&action=rule&index=0&template=School&day=4&time=07:45" + flags)
+		response(t, h, planRequest(form), 303)
+		rule := f.writes[i].Rule
+		if rule.SkipSchool != strings.Contains(flags, "school") || rule.SkipHolidays != strings.Contains(flags, "skip") {
+			t.Fatalf("flags %q produced %+v", flags, rule)
+		}
+	}
+	for _, args := range []string{"date=2027-01-25&template=School&time=07:45&school=on", "date=2027-01-25&template=&school=on", "day=4&template=School&time=07:45&school=off"} {
+		form, _ := url.ParseQuery("revision=9&action=rule&index=-1&" + args)
+		response(t, h, planRequest(form), 400)
+	}
+	if len(f.writes) != 4 {
+		t.Fatal("invalid flag reached store")
+	}
+}

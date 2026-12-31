@@ -51,7 +51,7 @@ func (p planner) day(date time.Time) (Day, bool) {
 }
 
 func (p planner) expand(weekday int, date string) (Day, bool) {
-	d := Day{Date: date, Holiday: p.Holidays[date]}
+	d := Day{Date: date, Holiday: p.Holidays[date], SchoolBreak: p.SchoolBreaks[date]}
 	var t timeline
 	for _, rule := range p.Rules {
 		priority := policy.Weekday
@@ -60,7 +60,7 @@ func (p planner) expand(weekday int, date string) (Day, bool) {
 				continue
 			}
 			priority = policy.SpecificDate
-		} else if !policy.RoutineDay(weekday, rule.Mask, d.Holiday != "", rule.SkipHolidays) {
+		} else if !policy.SchoolRoutineDay(weekday, rule.Mask, d.Holiday != "", rule.SkipHolidays, d.SchoolBreak != "", rule.SkipSchool) {
 			continue
 		}
 		if rule.Template == "" {
@@ -93,7 +93,7 @@ func (t Template) starts(end int) ([]int, bool) {
 }
 
 func (p planner) week(now int64) (Week, error) {
-	w := Week{Revision: p.Revision, Templates: p.Templates, Rules: p.Rules, HolidayCount: len(p.Holidays)}
+	w := Week{Revision: p.Revision, Templates: p.Templates, Rules: p.Rules, HolidayCount: len(p.Holidays), SchoolCount: len(p.SchoolBreaks)}
 	date := hongKongDay(now)
 	for offset := range 7 {
 		d, ok := p.day(date.AddDate(0, 0, offset))

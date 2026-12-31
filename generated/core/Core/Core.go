@@ -1014,6 +1014,9 @@ func (_static *CompanionStruct_Default___) RoutineDay(weekday _dafny.Int, mask _
 	_ = _0_bits
 	return ((((!(skipHolidays)) || (!(holiday))) && (((weekday).Sign() != -1) && ((weekday).Cmp(_dafny.IntOfUint32((_0_bits).Cardinality())) < 0))) && (((mask).Sign() == 1) && ((mask).Cmp(_dafny.IntOfInt64(128)) < 0))) && ((((mask).DivBy((_0_bits).Select((weekday).Uint32()).(_dafny.Int))).Modulo(_dafny.IntOfInt64(2))).Cmp(_dafny.One) == 0)
 }
+func (_static *CompanionStruct_Default___) SchoolRoutineDay(weekday _dafny.Int, mask _dafny.Int, holiday bool, skipHolidays bool, schoolBreak bool, skipSchool bool) bool {
+	return ((!(skipSchool)) || (!(schoolBreak))) && (Companion_Default___.RoutineDay(weekday, mask, holiday, skipHolidays))
+}
 func (_static *CompanionStruct_Default___) PrepTotal(steps _dafny.Sequence) _dafny.Int {
 	var _0___accumulator _dafny.Int = _dafny.Zero
 	_ = _0___accumulator

@@ -78,7 +78,7 @@ func TestPlannerRoundTrip(t *testing.T) {
 	c.check(t, "routine_week", "{}", `"start_minute":428`)
 	c.check(t, "routine_week", "{}", `"index":0`)
 	c.check(t, "routine_schedule", `{"expected":2,"action":"save","index":-1,"date":"2027-01-04","template":""}`, `"status":"applied"`)
-	c.check(t, "routine_week", "{}", `"date":"2027-01-04","holiday":"","steps":[]`)
+	c.check(t, "routine_week", "{}", `"date":"2027-01-04","holiday":"","school_break":"","steps":[]`)
 	c.check(t, "routine_schedule", `{"expected":3,"action":"save","index":1,"date":"2027-01-04","template":"School","end_minute":465}`, `"status":"applied"`)
 	c.check(t, "routine_schedule", `{"expected":4,"action":"delete","index":1}`, `"status":"applied"`)
 	c.check(t, "routine_template", `{"expected":5,"action":"delete","name":"School"}`, `"status":"invalid"`)
@@ -99,12 +99,15 @@ func TestPlannerRoundTrip(t *testing.T) {
 func TestPlannerContract(t *testing.T) {
 	c := openPlanner(t)
 	listed, err := c.ListTools(t.Context(), nil)
-	if err != nil || len(listed.Tools) != 4 {
-		t.Fatalf("expected four planner tools: %v %+v", err, listed)
+	if err != nil || len(listed.Tools) != 5 {
+		t.Fatalf("expected five planner tools: %v %+v", err, listed)
 	}
 	for _, tool := range listed.Tools {
 		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != (tool.Name == "routine_week") {
 			t.Fatal(tool.Name, "incorrect read-only annotation")
+		}
+		if tool.Name == "routine_school" && (tool.Annotations.OpenWorldHint == nil || !*tool.Annotations.OpenWorldHint || !strings.Contains(tool.Description, "AISHK")) {
+			t.Fatal("school refresh must describe its external source")
 		}
 		if tool.Name == "routine_week" {
 			continue
@@ -143,5 +146,24 @@ func TestPlannerHolidayRefresh(t *testing.T) {
 	c.check(t, "routine_template", morning, `"status":"applied"`)
 	c.check(t, "routine_schedule", weekdays, `"status":"applied"`)
 	c.check(t, "routine_holidays", `{"expected":2}`, `"status":"applied"`)
-	c.check(t, "routine_week", "{}", `"holiday":"Test holiday","steps":[]`)
+	c.check(t, "routine_week", "{}", `"holiday":"Test holiday","school_break":"","steps":[]`)
+}
+
+func TestPlannerSchoolRule(t *testing.T) {
+	c := openPlanner(t)
+	c.check(t, "routine_week", "{}", `"school_count":0`)
+	c.check(t, "routine_template", morning, `"status":"applied"`)
+	c.check(t, "routine_schedule", `{"action":"save","expected":1,"index":-1,"template":"School","mask":31,"end_minute":465,"skip_school":true}`, `"status":"applied"`)
+	c.check(t, "routine_week", "{}", `"skip_holidays":false,"skip_school":true`)
+	c.check(t, "routine_schedule", `{"action":"save","expected":2,"index":0,"template":"School","mask":31,"end_minute":465}`, `"status":"applied"`)
+	c.check(t, "routine_week", "{}", `"skip_holidays":false,"skip_school":false`)
+	for _, args := range []string{
+		`{"action":"save","expected":3,"index":-1,"template":"","date":"2027-01-25","skip_school":true}`,
+		`{"action":"delete","expected":3,"index":0,"skip_school":true}`,
+	} {
+		if !c.invoke(t, "routine_schedule", args).IsError {
+			t.Fatal("accepted school setting on a date or deletion")
+		}
+	}
+	c.check(t, "routine_week", "{}", `"revision":3`)
 }

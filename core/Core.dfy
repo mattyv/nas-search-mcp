@@ -1475,6 +1475,14 @@ module Core {
       (mask / bits[weekday]) % 2 == 1
   }
 
+  predicate SchoolRoutineDay(weekday: int, mask: int, holiday: bool, skipHolidays: bool,
+                             schoolBreak: bool, skipSchool: bool)
+    ensures SchoolRoutineDay(weekday, mask, holiday, skipHolidays, schoolBreak, skipSchool) <==>
+      RoutineDay(weekday, mask, holiday, skipHolidays) && !(schoolBreak && skipSchool)
+  {
+    (!skipSchool || !schoolBreak) && RoutineDay(weekday, mask, holiday, skipHolidays)
+  }
+
   function PrepTotal(steps: seq<int>): int
     decreases |steps|
   { if |steps| == 0 then 0 else steps[0] + PrepTotal(steps[1..]) }

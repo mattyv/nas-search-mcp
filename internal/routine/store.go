@@ -14,11 +14,13 @@ import (
 	"unicode/utf8"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/mattyv/nas-search-mcp/internal/aishk"
 	"github.com/mattyv/nas-search-mcp/internal/hkcalendar"
 	"github.com/mattyv/nas-search-mcp/internal/policy"
 )
 
 type Store struct {
+	fetchSchool   func(context.Context) (map[string]string, error)
 	fetchHolidays func(context.Context) (map[string]string, error)
 	db            *sql.DB
 	now           func() time.Time
@@ -48,7 +50,7 @@ func Open(path string, now func() time.Time) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, now: now, fetchHolidays: hkcalendar.Fetch}, nil
+	return &Store{db: db, now: now, fetchHolidays: hkcalendar.Fetch, fetchSchool: aishk.Fetch}, nil
 }
 func (s *Store) Close() error { return s.db.Close() }
 

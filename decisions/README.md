@@ -1068,3 +1068,16 @@ Use the server observation plus elapsed time within a boot. After a higher Andro
 - `dafny verify core/RoutineClock.dfy` failed one postcondition with the unavailable-time placeholder and passed all 18 after implementation. `scripts/build-core.sh` verified 209 and passed executable checks. Six build-pin tests passed.
 - `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^TestClockCacheTime$'` initially reported six mismatches. Generated Go and Java passed the same 20 examples, including the exclusive cutoff and integer boundaries. Clock package race checks and policy vet passed.
 - The disconnected Android emulator advanced from boot count 2 to 3. After explicit relaunch, the cached dressing timer resumed and advanced to breakfast without the server. Physical device provisioning and automatic launch remain untested.
+
+## D080 — Keep reviewed school breaks separate from public holidays
+
+**Status** Accepted for the local preview. Refresh requires parent action.
+
+The [AISHK calendar](https://www.aishk.edu.hk/about-aishk/calendar) publishes colour-coded PDFs. The 2026 document dated 30 October 2025 and [2027 revision dated 9 December 2026](https://www.aishk.edu.hk/userfiles/aishkmvc/01-About-AISHK/2027%20School%20Calendar%20revised.pdf) were inspected visually. Extracting text alone misses staff days. Store general no-class ranges as reviewed data and check the page links and both document digests before accepting them. Request only fixed school URLs. The importer has a ten-second budget, a one MiB limit per response and no redirects. If a link or byte changes, check the revised calendar grid and dates before updating the approved inputs. No PDF files are committed.
+
+School and public holidays have separate maps and per-rule flags. Parent exceptions remain separate. Date-specific rules can restore a particular step on a break. The general pupil start is used because year-specific orientations vary. A running step blocks disruptive refreshes. Download outside the write transaction and check the current planner revision before saving.
+
+- The initial SchoolRoutineDay proof failed one obligation and its Go stub failed two examples. The core verified 210 obligations, and all 13 school policy examples passed. The proof covers selection given flags and dates. It cannot validate calendar transcription.
+- `go test -count=1 -tags sqlite_fts5 ./internal/aishk` initially failed on missing dates and source checks. A further failing example caught duplicate school labels. Fixture tests cover source changes, redirects and response limits. `AISHK_LIVE=1 go test -race -count=1 -tags sqlite_fts5 ./internal/aishk` verified 216 calendar dates across both years.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine -run TestSchool` initially rejected all three school changes. Web and MCP tests first showed missing controls, flags and tool. Race-enabled tests then passed across these packages with temporary SQLite and simulated calendar responses.
+- In a disposable local service the MCP client refreshed both live sources and a parent exception was the only activity in the offline week. Separately the web form imported 216 school and 51 public dates. The Android emulator saved the seven-day break with no scheduled steps. No persistent calendar service was used.

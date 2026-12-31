@@ -21,10 +21,11 @@ const plannerSchema = `CREATE TABLE IF NOT EXISTS routine_plans (
  document BLOB NOT NULL)`
 
 type planner struct {
-	Revision  int64
-	Templates []Template
-	Rules     []Rule
-	Holidays  map[string]string
+	Revision     int64
+	Templates    []Template
+	Rules        []Rule
+	Holidays     map[string]string
+	SchoolBreaks map[string]string
 }
 
 var errInvalidPlan = errors.New("invalid routine plan")
@@ -43,8 +44,15 @@ func (s *Store) ChangePlan(ctx context.Context, c PlanChange) (string, error) {
 	}
 	// Never hold the household's only writer while waiting for a remote calendar.
 	var holidays map[string]string
-	if c.Action == "holidays" {
-		fetched, err := s.fetchHolidays(ctx)
+	var fetch func(context.Context) (map[string]string, error)
+	switch c.Action {
+	case "holidays":
+		fetch = s.fetchHolidays
+	case "school":
+		fetch = s.fetchSchool
+	}
+	if fetch != nil {
+		fetched, err := fetch(ctx)
 		if err != nil || len(fetched) == 0 {
 			return "unavailable", nil
 		}
@@ -154,6 +162,8 @@ func (p *planner) edit(c PlanChange, holidays map[string]string) bool {
 		p.Rules = slices.Delete(p.Rules, c.Index, c.Index+1)
 	case "holidays":
 		p.Holidays = holidays
+	case "school":
+		p.SchoolBreaks = holidays
 	default:
 		return false
 	}
@@ -186,7 +196,7 @@ func (p planner) valid() bool {
 			}
 		} else {
 			date, err := time.ParseInLocation(time.DateOnly, r.Date, hkt)
-			if err != nil || r.Mask != 0 || r.SkipHolidays || r.Template == "" && r.End != 0 {
+			if err != nil || r.Mask != 0 || r.SkipHolidays || r.SkipSchool || r.Template == "" && r.End != 0 {
 				return false
 			}
 			dates[r.Date] = date

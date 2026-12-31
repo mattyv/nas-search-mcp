@@ -38,7 +38,8 @@
 </select></label>
 <label>Departure time<input type="time" name="time" value="{{inputTime .End}}" {{if not .Dated}}required{{end}}></label>
 {{if .Dated}}<p>A day off clears the whole date and ignores the time. A routine changes only the times it covers.</p>
-{{else}}<label class="skip"><input type="checkbox" name="skip" {{if .SkipHolidays}}checked{{end}}> Skip Hong Kong public holidays</label>{{end}}
+{{else}}<label class="skip"><input type="checkbox" name="skip" {{if .SkipHolidays}}checked{{end}}> Skip Hong Kong public holidays</label>
+<label class="skip"><input type="checkbox" name="school" {{if .SkipSchool}}checked{{end}}> Skip AISHK school breaks</label>{{end}}
 <button name="action" value="rule" class="primary">{{if .Dated}}Save exception{{else}}Save schedule{{end}}</button>
 {{if ge .Index 0}}<details class="remove"><summary>Remove this {{if .Dated}}exception{{else}}schedule{{end}}</summary>
 <button name="action" value="delete-rule" formnovalidate>Confirm removal</button></details>{{end}}
@@ -83,6 +84,8 @@ time b{display:block;font-size:1rem;color:#eff7f4}
 .day:first-of-type time b{color:var(--mint)}
 .day span{font-weight:450;min-width:0}
 .day em{color:#ffd298;display:block;font-style:normal}
+.day .school{color:var(--mint)}
+.source{background:none;padding:0;text-decoration:underline;text-underline-offset:.2em}
 .day ol,.day p{padding:0 0 .75rem}
 .day li{padding:.35rem 0;font-size:.95rem}
 .day li span{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -112,7 +115,7 @@ fieldset{border:0}
 <body>
 <main>
 <header><div><p>Routine Clock</p><h1>Weekly planner</h1></div><a href="/">Live clock</a></header>
-<nav aria-label="Planner sections"><a href="#templates">Templates</a><a href="#schedules">Schedules</a><a href="#exceptions">Exceptions</a><a href="#holidays">Holidays</a></nav>
+<nav aria-label="Planner sections"><a href="#templates">Templates</a><a href="#schedules">Schedules</a><a href="#exceptions">Exceptions</a><a href="#holidays">Holidays</a><a href="#school">School breaks</a></nav>
 {{if .Preview}}<p class="alert">Local preview · Changes stay on this Mac and disappear when the preview stops.</p>{{end}}
 {{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
 <section>
@@ -121,7 +124,7 @@ fieldset{border:0}
 {{range $i,$day:=.Days}}
 <details class="day" {{if eq $i 0}}open{{end}}>
 <summary><time datetime="{{.Date}}"><b>{{if eq $i 0}}Today{{else}}{{badge .Date}}{{end}}</b>{{brief .Date}}</time>
-<span>{{if .Holiday}}<em>{{.Holiday}}</em>{{end}}
+<span>{{if .Holiday}}<em>{{.Holiday}}</em>{{end}}{{if .SchoolBreak}}<em class="school">AISHK · {{.SchoolBreak}}</em>{{end}}
 {{with .Steps}}{{minute (index . 0).Start}} – {{minute (index . (last .)).End}}{{else}}No routine{{end}}</span></summary>
 {{if .Steps}}<ol>{{range .Steps}}<li>{{.Name}} <span>{{minute .Start}} – {{minute .End}}</span></li>{{end}}</ol>
 {{else}}<p>No steps planned for {{full .Date}}.</p>{{end}}
@@ -141,7 +144,7 @@ fieldset{border:0}
 <h2>Weekly schedules</h2>
 <p>Choose the days and the time you need to leave.</p>
 {{range $i,$r:=.Rules}}{{if not .Date}}
-<details><summary>{{.Template}} · {{minute .End}}<small>{{dayList .Mask}}{{if .SkipHolidays}} · Skips holidays{{end}}</small></summary>
+<details><summary>{{.Template}} · {{minute .End}}<small>{{dayList .Mask}}{{if .SkipHolidays}} · Skips public holidays{{end}}{{if .SkipSchool}} · Skips AISHK breaks{{end}}</small></summary>
 {{template "schedule" ($.RuleForm $i .)}}</details>{{end}}{{end}}
 {{if .Templates}}<details><summary>Add weekly schedule</summary>{{template "schedule" .Weekly}}</details>
 {{else}}<p>Save a template first.</p>{{end}}
@@ -161,6 +164,16 @@ fieldset{border:0}
 <form method="post" action="/planner">
 <input type="hidden" name="revision" value="{{.Revision}}">
 <button name="action" value="holidays">Refresh holidays</button>
+</form>
+</section>
+<section id="school">
+<h2>AISHK school breaks</h2>
+<p><a class="source" href="https://www.aishk.edu.hk/about-aishk/calendar" rel="noreferrer">Australian International School Hong Kong</a> · {{.SchoolCount}} dates stored</p>
+<p>Refresh checks the 2026 and 2027 calendars. If the source changes or cannot be reached, saved dates stay in place. Public holidays are separate.</p>
+<p>The general return is 25 Jan 2027. Reception and Prep have orientation on 26 Jan and start classes on 27 Jan. Use <a class="source" href="#exceptions">date exceptions</a> for those changes.</p>
+<form method="post" action="/planner">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<button name="action" value="school">Refresh school breaks</button>
 </form>
 </section>
 </main>
