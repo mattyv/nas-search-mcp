@@ -1,0 +1,15 @@
+# name now deadline remaining queued enabled minute start stop pauseMillis resumeDeadline expiryAction shouldChime quiet
+brushing 1000 121000 120000 false true 430 1260 390 120000 121000 0 false false
+before 120999 121000 1 true true 719 1260 390 1 121000 0 false false
+noon 121000 121000 30000 false true 720 1260 390 0 151000 1 true false
+queued 121000 121000 0 true true 720 1260 390 0 121000 2 true false
+late 135999 121000 -1 false true 1320 0 0 0 135999 1 true false
+expired 136000 121000 1 true true 700 720 780 0 136001 2 false false
+disabled 10 10 1 false false 0 0 0 0 11 1 false false
+bedtime 10 10 1 false true 1260 1260 390 0 11 1 false true
+midnight 10 10 1 true true 0 1260 390 0 11 2 false true
+morning 10 10 1 true true 390 1260 390 0 11 2 true false
+dayStart 10 10 1 false true 720 720 780 0 11 1 false true
+dayEnd 10 10 1 false true 780 720 780 0 11 1 true false
+overflow 9223372036854775806 9223372036854775807 2 false true 389 1260 390 1 9223372036854775806 0 false true
+wide -9223372036854775808 9223372036854775807 1 false true 1 0 0 18446744073709551615 -9223372036854775807 0 false false

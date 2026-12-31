@@ -1,3 +1,6 @@
+include "RoutineClock.dfy"
+include "RoutineSchedule.dfy"
+
 module Core {
   predicate TermAt(text: string, term: string, start: nat)
     requires start + |term| <= |text|
@@ -1398,4 +1401,211 @@ module Core {
   predicate HunchSelfTest(name:string, vc:int, vr:int, cc:int, cr:int, vb:int, cb:int)
     ensures HunchSelfTest(name,vc,vr,cc,cr,vb,cb) ==> cb > vb && cr < 0 && vr > 0
   { name == "Vendor probe fails" && vc == 6740 && vr == 4225 && cc == -1000 && cr == -1000 && cb == 780 && vb == 346 }
+
+  // A receipt is scoped by actor, device and command ID in the journal.
+  // Same-payload retries must recover the original result even at a later revision.
+  predicate ValidRoutineWrite(expected: int, current: int, choice: string) {
+    0 <= expected && 0 <= current < 9223372036854775807 &&
+      choice in {"start", "replace", "queue"}
+  }
+
+  function RoutineWrite(expected: int, current: int, running: bool, choice: string,
+                        replay: bool, identical: bool): (status: string)
+    ensures status == "replay" <==> replay && identical
+    ensures status == "reused" <==> replay && !identical
+    ensures status == "invalid" <==>
+      !replay &&
+      (!ValidRoutineWrite(expected, current, choice) ||
+       (expected == current && !running && choice != "start"))
+    ensures status == "stale" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected != current
+    ensures status == "conflict" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected == current && running && choice == "start"
+    ensures status == "applied" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected == current && (if running then choice in {"replace", "queue"} else choice == "start")
+    ensures status == "applied" ==> 0 < current + 1 <= 9223372036854775807
+  {
+    if replay then (if identical then "replay" else "reused")
+    else if !ValidRoutineWrite(expected, current, choice) then "invalid"
+    else if expected != current then "stale"
+    else if running && choice == "start" then "conflict"
+    else if !running && choice != "start" then "invalid"
+    else "applied"
+  }
+
+  function RoutineEnd(start: int, duration: int, deadline: int): (end: int)
+    ensures 0 <= end <= 9223372036854775807
+    ensures end > 0 ==> start >= 0 && end > start
+    ensures start >= 0 && deadline == 0 && 0 < duration <= 9223372036854775807 - start
+      ==> end == start + duration
+    ensures start >= 0 && duration == 0 && start < deadline <= 9223372036854775807
+      ==> end == deadline
+    ensures end > 0 ==> ((deadline == 0 && duration > 0 && end == start + duration) ||
+                          (duration == 0 && deadline > 0 && end == deadline))
+  {
+    if start < 0 then 0
+    else if deadline == 0 && 0 < duration <= 9223372036854775807 - start then start + duration
+    else if duration == 0 && start < deadline <= 9223372036854775807 then deadline
+    else 0
+  }
+
+  predicate RoutineMinutes(minutes: int)
+    ensures RoutineMinutes(minutes) <==> 1 <= minutes <= 1440
+  { 0 < minutes && minutes < 1441 }
+
+  predicate RoutineQueueFits(count: int)
+    ensures RoutineQueueFits(count) <==> 0 <= count <= 64
+  { 0 <= count && count < 65 }
+
+  predicate PlanRevision(expected: int, current: int)
+    ensures PlanRevision(expected, current) <==> 0 <= expected == current < 9223372036854775807
+    ensures PlanRevision(expected, current) ==> 1 <= current + 1 <= 9223372036854775807
+  { expected == current && 0 <= current < 9223372036854775807 }
+
+  predicate RoutineDay(weekday: int, mask: int, holiday: bool, skipHolidays: bool)
+    ensures RoutineDay(weekday, mask, holiday, skipHolidays) <==>
+      0 <= weekday < 7 && 1 <= mask <= 127 && !(holiday && skipHolidays) &&
+      (mask / [1, 2, 4, 8, 16, 32, 64][weekday]) % 2 == 1
+  {
+    var bits := [1, 2, 4, 8, 16, 32, 64];
+    (!skipHolidays || !holiday) && 0 <= weekday < |bits| && 0 < mask < 128 &&
+      (mask / bits[weekday]) % 2 == 1
+  }
+
+  predicate SchoolRoutineDay(weekday: int, mask: int, holiday: bool, skipHolidays: bool,
+                             schoolBreak: bool, skipSchool: bool)
+    ensures SchoolRoutineDay(weekday, mask, holiday, skipHolidays, schoolBreak, skipSchool) <==>
+      RoutineDay(weekday, mask, holiday, skipHolidays) && !(schoolBreak && skipSchool)
+  {
+    (!skipSchool || !schoolBreak) && RoutineDay(weekday, mask, holiday, skipHolidays)
+  }
+
+  function PrepTotal(steps: seq<int>): int
+    decreases |steps|
+  { if |steps| == 0 then 0 else steps[0] + PrepTotal(steps[1..]) }
+
+  predicate PrepFits(endMinute: int, steps: seq<int>) {
+    RoutineMinutes(endMinute) && 1 <= |steps| <= 12 &&
+      (forall i | 0 <= i < |steps| :: steps[i] > 0) && PrepTotal(steps) <= endMinute
+  }
+
+  predicate ValidPrepStarts(starts: seq<int>, steps: seq<int>, endMinute: int)
+    requires |starts| == |steps|
+  {
+    forall i | 0 <= i < |steps| ::
+      0 <= starts[i] < endMinute &&
+      starts[i] + steps[i] == (if i + 1 == |steps| then endMinute else starts[i + 1])
+  }
+
+  method PrepareRoutine(endMinute: int, steps: seq<int>) returns (ok: bool, starts: seq<int>)
+    ensures ok <==> PrepFits(endMinute, steps)
+    ensures !ok ==> starts == []
+    ensures ok ==> |starts| == |steps| && starts[0] == endMinute - PrepTotal(steps)
+    ensures ok ==> ValidPrepStarts(starts, steps, endMinute)
+    decreases |steps|
+  {
+    ok := PrepFits(endMinute, steps);
+    if !ok {
+      starts := [];
+    } else {
+      var first := endMinute - PrepTotal(steps);
+      if |steps| == 1 {
+        assert steps[1..] == [] && PrepTotal([]) == 0;
+        starts := [first];
+        assert ValidPrepStarts(starts, steps, endMinute);
+      } else {
+        var tail := steps[1..];
+        assert forall i | 0 <= i < |tail| :: tail[i] == steps[i + 1] && tail[i] > 0;
+        assert PrepFits(endMinute, tail);
+        var valid, later := PrepareRoutine(endMinute, tail);
+        starts := [first] + later;
+        forall i | 0 <= i < |steps|
+          ensures 0 <= starts[i] < endMinute &&
+            starts[i] + steps[i] == (if i + 1 == |steps| then endMinute else starts[i + 1])
+        {
+          if i == 0 {
+            assert starts[1] == later[0] == endMinute - PrepTotal(tail);
+            assert PrepTotal(steps) == steps[0] + PrepTotal(tail);
+          } else {
+            assert later[i - 1] + tail[i - 1] == (if i == |tail| then endMinute else later[i]);
+            assert steps[i] == tail[i - 1] && starts[i] == later[i - 1];
+            if i + 1 < |steps| { assert starts[i + 1] == later[i]; }
+          }
+        }
+        assert ValidPrepStarts(starts, steps, endMinute);
+      }
+    }
+  }
+
+  function PlanActivation(current: bool, scheduled: bool, same: bool): (result: string)
+    ensures result == "manual" <==> current && !scheduled
+    ensures result == "active" <==> current && scheduled && !same
+    ensures result == "apply" <==> !current || (scheduled && same)
+  { if !current then "apply" else if !scheduled then "manual" else if !same then "active" else "apply" }
+
+  const CalendarMinuteMs := 60000
+  const CalendarDayMs := 1440 * CalendarMinuteMs
+  const HongKongOffsetMs := 8 * 60 * CalendarMinuteMs
+
+  predicate HongKongMidnight(instant: int) {
+    (instant + HongKongOffsetMs) % CalendarDayMs == 0
+  }
+
+  predicate CalendarInterval(start: int, end: int) {
+    0 <= start < end && start % CalendarMinuteMs == 0 && end % CalendarMinuteMs == 0
+  }
+
+  predicate CalendarCandidate(start: int, end: int, now: int, until: int, allDay: bool)
+    ensures CalendarCandidate(start,end,now,until,allDay) <==>
+      0 <= start < end && 0 <= now < until && start < until && now < end &&
+      end - start <= 31 * CalendarDayMs &&
+      start % CalendarMinuteMs == 0 && end % CalendarMinuteMs == 0 &&
+      (!allDay || (HongKongMidnight(start) && HongKongMidnight(end)))
+  {
+    CalendarInterval(start,end) && 0 <= now < until && start < until && now < end &&
+    end - start <= 31 * CalendarDayMs &&
+    (!allDay || (HongKongMidnight(start) && HongKongMidnight(end)))
+  }
+
+  predicate IntersectsDay(start: int, end: int, day: int) {
+    CalendarInterval(start,end) && day >= 0 && day % CalendarMinuteMs == 0 &&
+    start < day + CalendarDayMs && day < end
+  }
+
+  method CalendarSlice(start: int, end: int, day: int) returns (from: int, to: int)
+    ensures !IntersectsDay(start,end,day) ==> from == 0 && to == 0
+    ensures IntersectsDay(start,end,day) ==> 0 <= from < to <= 1440
+    ensures IntersectsDay(start,end,day) ==>
+      day + from * CalendarMinuteMs == (if start < day then day else start) &&
+      day + to * CalendarMinuteMs == (if end > day + CalendarDayMs then day + CalendarDayMs else end)
+  {
+    if !IntersectsDay(start,end,day) {
+      from, to := 0, 0;
+    } else {
+      from := if start <= day then 0 else (start - day) / CalendarMinuteMs;
+      to := if end >= day + CalendarDayMs then 1440 else (end - day) / CalendarMinuteMs;
+    }
+  }
+
+  predicate CalendarTracked(follow: bool, end: int, now: int)
+    ensures CalendarTracked(follow,end,now) <==> follow && end > now
+  { follow && now < end }
+
+  function CalendarUpdate(follow: bool, live: bool, found: bool, cancelled: bool,
+                          sameKind: bool, sameTimes: bool, eligible: bool): (result: string)
+    ensures result == "keep" <==> !follow || !live || (found && !cancelled && sameKind && sameTimes && eligible)
+    ensures result == "review" <==> follow && live && (!found || (!cancelled && (!sameKind || !eligible)))
+    ensures result == "remove" <==> follow && live && found && cancelled
+    ensures result == "move" <==> follow && live && found && !cancelled && sameKind && !sameTimes && eligible
+  {
+    if !follow || !live then "keep"
+    else if !found then "review"
+    else if cancelled then "remove"
+    else if !sameKind || !eligible then "review"
+    else if sameTimes then "keep"
+    else "move"
+  }
 }

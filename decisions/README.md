@@ -953,3 +953,184 @@ Previously, every replacement refresh token inherited the deadline set seven day
 A client that keeps renewing can stay signed in indefinitely. The callback identifies a registration type and does not prove device identity. A stolen current credential could also sustain access. Keep ten-minute access tokens, single-use rotation, owner revocation and the original expiry on consumed credentials. Replay while a consumed credential is retained revokes the family. Once it expires, reuse fails without revoking newer credentials. The existing grant limit and cleanup still apply. No schema changes are needed.
 
 `TestRegisteredRefreshDeadline` failed for both loopback addresses before the change and passed afterward. It also checks hosted expiry and refusal after inactivity. Dafny proves the deadline rule in `OAuthRefreshExpiry`. Go tests exercise the unverified URL, clock, HTTP and database adapters.
+
+## D070 — Share timer and manual replacement decisions with Android
+
+**Status** Provisional until both builds run on the Tab S6.
+
+Include the RoutineClock module in the core so Go uses the existing generation path. Translate only that module for Android to keep unrelated NAS policies off the tablet. Pin the source and Dafny 4.11.0 runtime in the tablet build. Changes require updating the source digest and running both adapters against the same examples.
+
+Use integer milliseconds and round up only for display. Manual starts require the current revision. A running activity also requires explicit confirmation. The caller supplies running state independently of the deadline so a paused activity can remain protected. This predicate does not apply a command, authenticate a confirmation or make the eventual write atomic.
+
+With zero and always-allow placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed three postconditions. With the rules implemented, four obligations verified with zero errors. `scripts/build-core.sh` passed and `go test -tags sqlite_fts5 ./internal/policy -run TestClockVectors` passed nine shared examples. The Kotlin JVM test passed the same examples. Physical device validation is pending.
+
+## D071 — Resolve overlapping routines on the NAS and share timed commands
+
+**Status** Accepted for the rule layer. Both Android variants from D070 subsequently passed on the reference tablet. Storage, parent authorization and calendar imports remain separate integration work.
+
+Resolve already dated, half-open intervals using seven priorities, from weekday through temporary intervention. Use the original activity and deadline after an override expires. Idle gaps have no source. Reject overlapping inputs at the same priority instead of relying on insertion order. This tie policy is provisional. The resolver scans small windows and checks pairs of entries. Measure larger calendars before deploying on the NAS.
+
+For local timed starts and extensions, the caller supplies the next hard cutoff and the fixed durations or essential minima of the steps before it, in milliseconds. A timer ending at the cutoff has no room to extend. A request that exceeds the available time returns the largest feasible offer and leaves the entire timer unchanged. A separate request can accept that offer. Apply requires a fresh revision and a positive command ID. Successful changes append that ID and advance the revision once. Keeping applied IDs across restarts and committing atomically are responsibilities of the eventual journal. A confirmation flag represents an already authenticated choice.
+
+### Evidence
+
+- With placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed four preparation and extension contracts, then five command contracts. The completed module verifies nine obligations, including replay. Invalid histories initially changed the timer in `go test -tags sqlite_fts5 ./internal/policy -run 'TestClockCommands/.*History'`. Both cases now reject the command.
+- `.tools/dafny/dafny verify core/RoutineSchedule.dfy` first rejected four placeholder results and later an incomplete disjointness proof. Eleven obligations now verify, including termination, unique selection independent of input order, isolation, positive segments and non-overlap.
+- In an isolated copy, a deliberately broken replacement predicate passed the old explicit file list with 168 verified. Verifying every module caught the error. `scripts/build-core.sh` now checks all top-level core files and reports 188 verified with zero errors before translation. The executable core suite passed.
+- `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed with real generated Go. The fixtures cover nine countdown and permission examples and 21 timed commands including replay. NAS-only examples cover all seven priorities, nested overrides, gaps, touching endpoints, reversed input order and rejection of invalid schedules.
+
+## D072 — Preserve exact paused time and suppress late chimes
+
+**Status** Accepted for the shared local timer rules. Lifecycle persistence and sound playback require separate Android checks.
+
+Pausing keeps the remaining milliseconds so a partial minute is never rounded up on resume. Nonpositive durations and unrepresentable resume deadlines return the current instant. Expiry completes the timer or advances an authorized queue at the deadline. Only a newly consumed expiry can request a sound. The caller records that transition once. The pure rule permits sound only when enabled, outside quiet hours and within the first 15 seconds after the deadline. This uses the same interval as the completion display to avoid sounding old timers after a restart.
+
+Use minutes of local civil time for quiet hours. The start is inclusive and the end is exclusive. A later start than end spans midnight. Equal endpoints disable the interval. Callers must supply valid local minutes and handle time-zone conversion.
+
+With placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed all five new postconditions. With the implementation it verified 14 obligations without errors. `scripts/build-core.sh` verified 193 obligations in the complete source check, passed the executable tests and regenerated Go. `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed, including the 14 shared lifecycle examples in `TestClockLifecycle`. These cover the last millisecond, both quiet-hour boundaries, overnight quiet, the chime cutoff and integer limits.
+
+## D073 — Keep family clock controls separate from private memory
+
+**Status** Accepted for local testing. Deployment and tablet sync remain unvalidated.
+
+Two parents need equal control over a shared routine. The memory editor allows one owner and caches pages for offline reading. Reuse its server-rendered form pattern and private proxy identity check on a dedicated origin. Keep memory routes, credentials, service worker and storage separate. Only a trusted proxy can supply a parent identity. The disposable Mac demo simulates a parent and uses a fresh database. It has no NAS connection.
+
+Each accepted change appends a complete snapshot and command receipt to one SQLite table. An immediate transaction serializes the revision check and write across processes. A successful retry returns the original applied revision and the latest snapshot. Reusing an ID with a changed payload fails. Rejected requests do not reserve IDs. Each expiry consumes one revision. Reads and writes catch up elapsed steps at their scheduled boundaries. There is no background notifier. A queue holds up to 64 steps. Fixed deadlines need a positive interval after the preceding activity. A replacement that would invalidate the queue fails without changing the routine.
+
+The snapshot per event trades disk space for simple recovery. Measure growth and decide on retention and receipt preservation before deployment. The current web channel uses a shared device label per parent. Enrolled tablets will need separate device credentials. Do not configure this process to use a memory or index database.
+
+**Evidence**
+
+- Placeholder Dafny functions failed the three command checks and two interval checks. Accepting every duration and queue length then failed two additional postconditions. `scripts/build-core.sh` verified 197 obligations, ran the core executable tests and regenerated Go. Proofs cover command eligibility, replay classification, valid intervals and bounds. They do not cover SQLite, HTTP, identity forwarding or the queue traversal.
+- `go test -race -count=1 -tags sqlite_fts5 ./internal/policy ./internal/routine ./internal/routineweb ./cmd/routine-clock` passed. Initial stubs failed five storage tests, six HTTP groups and two command integration tests. A missing preview label and an out-of-range duration produced two further failing examples before correction.
+- Scripted HTTP tests cover denied identities, wrong origins, malformed forms and errors. Temporary SQLite tests use the real generated rules, concurrent writers, forced insert failure, restart and late expiry. The HTTP integration exercises both parents with simulated proxy headers. The browser preview confirmed that queueing breakfast preserves the running dressing timer.
+- The six build-pin tests passed. The storage and web packages have had no live proxy, tablet or NAS deployment test.
+
+## D074 — Give displays a read-only view of one routine
+
+**Status** Accepted for local integration. Per-device enrollment and revocation remain pending.
+
+GET /v1/display returns the revision, server time, current name and deadline, and next name. Exclude parent identities, device IDs, receipts and later activities. Keep device reads separate from parent authorization. The disposable demo uses a public test value. The private service disables the route unless an operator supplies a separate credential. The preview supports one shared display credential, so replacing it affects every reader.
+
+The endpoint uses the same transactional snapshot and generated expiry rules as the parent page. No new scheduling rules were required. Four test groups failed against the missing endpoint and placeholder. Then `go test -race -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock ./internal/routineweb ./internal/routine` passed with temporary SQLite storage, exact JSON, queued expiry, invalid and duplicate credentials, rejected writes and simulated HTTP identities. This does not validate a live proxy.
+
+## D075 — Reconcile a pending tablet timer in the disposable preview
+
+**Status** Accepted for local testing. No live command route or device enrollment.
+
+Only the demo exposes tablet review and command requests. The preview command credential differs from the read-only display credential. Both are public test values. A new random instance identifier keeps a pending edit from crossing into a fresh demo after a port is reused. Parent review includes the initiator and start time. The child display omits both. The tablet submits a fixed deadline so reconnecting cannot restart the full duration. Queuing keeps that deadline too. If the remaining slot is too short the store rejects the request.
+
+The shared rule discards an expired intent, waits offline and requires review for an unknown or changed revision or an unconfirmed conflict. For a request whose acknowledgement was lost, retry the identical ID, payload and original revision against the same instance. The existing transaction checks for a receipt first and rejects a stale new write.
+
+- The initial offline postcondition failed with 14 other obligations verified. The completed routine module passed 15. The full core build passed 198 with zero errors and regenerated Go. The Go placeholder failed 11 of 14 shared cases before the generated adapter passed all 14.
+- The first HTTP tests failed on missing routes and instance validation. The production isolation test was corrected to expect the existing denial response. The race suite for routinecommand, routine-clock, policy, routine, routineweb and routinedisplay exercises the real store, replay, stale confirmations, expiry and instance isolation. No live credentials or household records are involved.
+
+## D076 — Plan a school morning from its departure time
+
+**Status** Accepted for local preview. No deployment.
+
+Parents share reusable templates and seven days of Hong Kong local time. The planner has its own revision so a future edit leaves an outstanding manual timer confirmation valid. A single SQLite transaction saves the plan and any immediate timer change. A running step is protected. After a manual timer or queue ends, the next read resolves the current scheduled interval at its original deadline. Date exceptions override only the interval they cover. A day off covers the whole day.
+
+The parent can explicitly refresh the [1823 holiday list](https://www.1823.gov.hk/en/hong-kong-public-holidays-ical). Fetch outside the write lock and check the revision again inside. Keep the previous list if retrieval fails. School closures and personal calendars are separate.
+
+- The initial Dafny implementations failed three planning obligations and two activation obligations. `scripts/build-core.sh` then verified 206 with zero errors. The generated Go adapter passed all four previously failing groups under `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^Test(Plan|PrepareRoutine|RoutineDay)'`.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine` first rejected saves in six planner examples. Five HTTP groups under `./internal/routineweb` failed on the missing route. A real SQLite round trip caught the example overwriting an existing template. All passed with the implementation. Further checks cover midnight, rollback and a stale refresh.
+- Four feed test groups failed before parsing was implemented. `go test -race -count=1 -tags sqlite_fts5 ./internal/hkcalendar ./internal/routine ./internal/routineweb ./cmd/routine-clock` passed across the package runs. The calendar fixtures include simulated failures. Separately, `HKCALENDAR_LIVE=1 go test -count=1 -tags sqlite_fts5 -run '^TestLive1823$' -v ./internal/hkcalendar` retrieved 51 dates. The demo also imported 51 via the parent form.
+
+## D077 — Isolate clock MCP controls in the disposable preview
+
+**Status** Accepted for local testing only.
+
+Use the existing MCP Go SDK and the same clock store as the parent page. A separate opt-in bearer credential grants access only to the demo clock. Keep memory tools and persistent services separate. All edits carry a fixed preview actor, so this does not establish individual parent identities. Each demo signs conflict receipts with a fresh key. Receipts bind the command and revision while allowing the parent to choose replace or queue. The store still rechecks the revision. A receipt records a returned conflict, not proof of human consent. A trusted client must ask the parent.
+
+- `go test -tags sqlite_fts5 -count=1 ./cmd/routine-clock -run TestClockMCP` first failed on forbidden initialization. Later tests caught missing planner registration and a forwarded request reaching the transport. All passed after routing and access checks. Real HTTP and SQLite cover stale review, changed duration, duplicate delivery, concurrent writes, deadline preservation, cross-demo rejection and two display clients.
+- In `internal/routinemcp`, `go test -tags sqlite_fts5 -count=1 planner.go planner_test.go` failed three groups against placeholders and passed after registration and field mapping. The SDK client exercised real SQLite with a simulated holiday response.
+- `go test -race -tags sqlite_fts5 ./...` passed with the local integration environment. The clock command and MCP package also passed three race runs and go vet. Six build pin tests passed. `scripts/build-core.sh` verified 206 core obligations and passed executable checks without changing generated code. These proofs cover the existing scheduling rules. Transport, validation and client decisions remain outside the proofs.
+- A separate disposable process listed all six tools, imported 51 public dates from the live 1823 feed and showed an attributed breakfast timer on the parent page. No external assistant, physical display pair, live NAS or family data was used. Before deployment, test individual parent authentication and revocation, real client confirmation prompts and two independently enrolled displays.
+
+## D078 — Resolve seven local dates for disconnected display testing
+
+**Status** Accepted for the Mac and Android debug preview only.
+
+Keep recurrence, holiday handling and queue projection on the service. Read both revisions under one SQLite transaction, then expand the captured plan outside the lock. The display receives ordered half-open intervals, with an exclusive horizon at Hong Kong midnight after the seventh date. A rolling seven-date view can cover less than 168 hours. Both command review and offline display use the same random demo instance. Display replies exclude parent identity. A response exceeding 2 MiB fails as a whole.
+
+- `dafny verify core/RoutineClock.dfy` initially reported two failed postconditions and 15 verified. Both interval predicates now verify. `scripts/build-core.sh` passed 208 obligations and the executable checks. The Go stubs failed 15 comparisons before `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^TestClockOfflineSlots$'` passed the same 14 rows used on Android.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine -run TestOffline` failed three examples on an empty forecast. Real SQLite now covers an active step, a manual queue, restoration at the original deadline, a day off and the final midnight.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock -run 'TestOffline|TestNoPartialOffline'` failed four groups before routing. Race tests passed for the real demo and SQLite, including credential separation and origin handling. An oversized reader fixture exercised the response limit.
+- Device persistence, elapsed-time anchoring and HTTP delivery are outside the proofs. Test real hardware reboot recovery and performance on the NAS before enabling a persistent endpoint.
+
+## D079 — Restore an unexpired display week after an emulator reboot
+
+**Status** Accepted for debug preview. Supersedes D078's same-boot restriction for automatic-time devices.
+
+Use the server observation plus elapsed time within a boot. After a higher Android boot count, permit the automatic wall clock only when the inferred boot instant is at least the saved observation and the week is still valid. Unknown or decreasing boot counts, inconsistent elapsed times and expired observations require a fresh connection. Save the new elapsed-time anchor before showing the recovered step. The rule bounds the supplied estimate. It cannot prove the tablet clock is correct or launch the app.
+
+- `dafny verify core/RoutineClock.dfy` failed one postcondition with the unavailable-time placeholder and passed all 18 after implementation. `scripts/build-core.sh` verified 209 and passed executable checks. Six build-pin tests passed.
+- `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^TestClockCacheTime$'` initially reported six mismatches. Generated Go and Java passed the same 20 examples, including the exclusive cutoff and integer boundaries. Clock package race checks and policy vet passed.
+- The disconnected Android emulator advanced from boot count 2 to 3. After explicit relaunch, the cached dressing timer resumed and advanced to breakfast without the server. Physical device provisioning and automatic launch remain untested.
+
+## D080 — Keep reviewed school breaks separate from public holidays
+
+**Status** Accepted for the local preview. Refresh requires parent action.
+
+The [AISHK calendar](https://www.aishk.edu.hk/about-aishk/calendar) publishes colour-coded PDFs. The 2026 document dated 30 October 2025 and [2027 revision dated 9 December 2026](https://www.aishk.edu.hk/userfiles/aishkmvc/01-About-AISHK/2027%20School%20Calendar%20revised.pdf) were inspected visually. Extracting text alone misses staff days. Store general no-class ranges as reviewed data and check the page links and both document digests before accepting them. Request only fixed school URLs. The importer has a ten-second budget, a one MiB limit per response and no redirects. If a link or byte changes, check the revised calendar grid and dates before updating the approved inputs. No PDF files are committed.
+
+School and public holidays have separate maps and per-rule flags. Parent exceptions remain separate. Date-specific rules can restore a particular step on a break. The general pupil start is used because year-specific orientations vary. A running step blocks disruptive refreshes. Download outside the write transaction and check the current planner revision before saving.
+
+- The initial SchoolRoutineDay proof failed one obligation and its Go stub failed two examples. The core verified 210 obligations, and all 13 school policy examples passed. The proof covers selection given flags and dates. It cannot validate calendar transcription.
+- `go test -count=1 -tags sqlite_fts5 ./internal/aishk` initially failed on missing dates and source checks. A further failing example caught duplicate school labels. Fixture tests cover source changes, redirects and response limits. `AISHK_LIVE=1 go test -race -count=1 -tags sqlite_fts5 ./internal/aishk` verified 216 calendar dates across both years.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine -run TestSchool` initially rejected all three school changes. Web and MCP tests first showed missing controls, flags and tool. Race-enabled tests then passed across these packages with temporary SQLite and simulated calendar responses.
+- In a disposable local service the MCP client refreshed both live sources and a parent exception was the only activity in the offline week. Separately the web form imported 216 school and 51 public dates. The Android emulator saved the seven-day break with no scheduled steps. No persistent calendar service was used.
+
+## D081 — Let parents select individual calendar occurrences
+
+**Status** Local preview. The authenticated service can use an externally supplied read-only access token. Live Google account access and token renewal remain untested.
+
+The disposable service ignores Google configuration and uses fictional events. The authenticated parent page lists candidates on demand and rechecks key and time before saving a selection. Fetch outside SQLite's writer lock. Check the planner revision and current eligibility inside it. Save a fixed occurrence separately from holiday maps and parent date rules. Removing an import works without the source. Keep titles, account IDs and credentials out of the journal and child display. Importing is an explicit copy, so upstream changes require another parent decision.
+
+Use the existing school-holiday priority for an imported day off and custom-week priority for a timed selection. Explicit date exceptions and manual interventions retain priority. Use Hong Kong date boundaries with exclusive ends. This intentionally lets a timed selection run on a day off.
+
+- `dafny verify core/Core.dfy --filter-symbol Calendar` went from two failed obligations to three verified. The priority proof in RoutineSchedule failed before implementation. `scripts/build-core.sh` verified 216 with zero errors and passed executable checks. The matching Go boundary tests failed six cases before passing 25 examples, then a separate priority example went from red to green.
+- `go test -count=1 -tags sqlite_fts5 ./internal/googleevents` initially failed three groups on the placeholder. Mocked transport tests cover paging, time zones, scoped keys, redirects, failure atomicity and a bounded retry window. An additional failing budget test led to a six-second limit to leave time for an error page.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine ./cmd/routine-clock -run 'TestCalendar|TestGoogleConfiguration'` exposed missing selections, disabled demo data and a missing MCP tool. Four web groups initially returned 404. Race tests and vet passed with real temporary SQLite, the SDK client, HTTP handlers and a simulated Google transport. A separate integration test verified parent authentication before fetching and kept private titles off the display.
+- A local demo with the public holiday and school feeds saved one fictional activity via the calendar form. The Android emulator cached only the selected label and interval. This does not verify a real Google login or physical device sync.
+
+## D082 — Follow selected calendar occurrences with parent consent
+
+**Status** Local preview. Extends D081. Existing imports stay fixed. The private service checks every 15 minutes with a valid access token. The fictional demo refreshes manually. No live account or NAS deployment was used.
+
+A missing occurrence can have moved outside the query window. Only an explicit cancellation may remove a followed copy. An ambiguous change requires review of the whole batch. Fetch before locking, then recheck the planner revision and protect running steps inside the transaction. A parent can freeze a copy without fetching. Save the chosen label across moves. Keep automatic check status in memory and journal only changes.
+
+- `dafny verify core/Core.dfy --filter-symbol Calendar` went from two failed obligations to five verified. `scripts/build-core.sh` verified 218, passed executable checks and verified 187 production obligations. Six Python build-pin tests passed.
+- `go test -tags sqlite_fts5 ./internal/policy -run '^TestCalendar(Tracked|Update)$'` failed tracking and five action cases before the generated bridge passed. Simulated Google responses exposed missing cancellation handling. Web tests first failed on missing controls and rejected follow requests.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine ./cmd/routine-clock -run 'TestFollow|TestCalendarMCPFollow'` initially rejected refreshes and then missed a simulated automatic move. Passed after wiring refresh and the watcher. Real temporary SQLite covers no partial edits, stale revisions, parent overrides, overlap rejection and active-step protection.
+- The loopback demo loaded public and school dates, followed a fictional swimming lesson, refreshed, froze and followed again. The emulator cached revision 7 with only the selected activity label and times. A short-lived token still needs external renewal.
+
+## D083 — Enroll individual tablets for private clock sync
+
+**Status** Implemented locally. Live proxy trust, Synology compatibility, recovery rehearsal and production MCP access remain open.
+
+Use separate read and command credentials for each device. Load a private file at startup and reject shared keys or unsafe permissions. Keep the legacy display credential read-only. The additive SQLite singleton gives a stable database identity. Scope the wire identity to each configured device so a mixed credential pair cannot pass verification. Use existing revision and receipt rules. No scheduling rule changed.
+
+The clock container has a separate data directory, non-root user and loopback listener. Host networking requires trusting all local callers of the listener because the parent page relies on identity headers from the private proxy. Do not expose the listener to untrusted callers.
+
+- `go test -count=1 -tags sqlite_fts5 ./cmd/routine-clock -run TestPrivateTablet` first returned 403 for offline reads and accepted invalid config. A later test found mixed device credentials could pass pairing. Both passed after per-device routing and scoping. TestLoopbackPort rejected the old fixed address for ephemeral integration tests.
+- `go test -tags sqlite_fts5 ./internal/routine -run TestSyncInstance` first failed restart, concurrency and cancellation. Ten race-enabled repetitions passed using real SQLite. Command tests first failed against the demo handler, then passed device isolation, restart and receipt replay. The full Go race suite passed, then focused clock race and vet checks passed after port and device changes.
+- Two static container checks failed before the files existed. Eight container and pin checks passed with pytest. No Docker build or live deployment was performed.
+- A JVM test used the persistent process, temporary SQLite and a local TLS proxy. A separate emulator paired, cold-started offline showing the current activity and reconnected through a temporary certificate trusted only in a disposable test build. No physical device or live account participated.
+
+## D084 — Offer TV time as a one-off activity
+
+**Status** Local. The parent page provides an editable 15-minute TV timer through the existing start form. Keep ordinary conflict handling. No recurring rule or scheduling change.
+
+The focused TestTVTimeQuickOption and TestParentScreen checks initially failed because the shortcut and command ID were absent. The full routineweb suite passed with and without race detection. The adapter test uses a fake. On the disposable Go service with temporary SQLite, a second request for 20 minutes returned Keep, Replace and Queue without changing the first deadline or revision. The Android emulator showed the first countdown.
+
+## D085 — Install the clock separately and update enrolled instances with the NAS release
+
+**Status** Locally rehearsed on ARM. Native Intel CI and the first NAS installation remain deployment gates.
+
+Publish a SHA-specific clock tag in the existing package before publishing the main image. Only the initial setup creates private settings, tablet keys and a dedicated Serve route. The existing upgrade worker can invoke the clock installer only when enrolled. Keep search healthy when a separate clock update fails and record clock.status independently. Never treat MCP search upgrade success as proof the clock updated. The default initial parent is the existing editor owner.
+
+- Initial installer cases failed for image validation, configuration and rollback. Hook and workflow examples failed before integration. Setup first lacked its script. A subsequent red check exposed rejection of unrelated Funnel ports. Setup still refuses any occupation of the clock port.
+- Backup tests first lacked the tool. Real WAL and fresh-file restore tests now pass, including refusal to overwrite and invalid schema cleanup. The combined clock, build pin, upgrade and installer pytest selection passed 180 tests and two subtests.
+- The Intel compiler crashed under local emulation. The native ARM image built and ran in a separate local VM. A rehearsal with a local image in place of registry pull exercised the real Docker and HTTP adapters, replacement, backup, restore and a deliberately failed health check. The previous container ID resumed and served the private clock again. Proxy checks used doubles. No production settings or tablet credentials are in the repository.

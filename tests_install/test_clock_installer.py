@@ -1,0 +1,53 @@
+import importlib.util
+from pathlib import Path
+import pytest
+
+spec = importlib.util.spec_from_file_location("installer", Path(__file__).parents[1]/"scripts/install-clock.py")
+installer = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(installer)
+
+IMAGE="ghcr.io/mattyv/nas-search-mcp:"+"a"*40
+
+def test_release_only():
+    assert installer.clock_image(IMAGE)==IMAGE.replace(":a",":clock-a")
+    for bad in ["latest", IMAGE+"1", IMAGE.replace("mattyv","foreign")]:
+        with pytest.raises(ValueError):
+            installer.clock_image(bad)
+
+def test_setup_is_private(tmp_path):
+    config=tmp_path/"clock.env"
+    config.write_text("ROUTINE_ORIGIN=https://host.example.ts.net:8445\nROUTINE_PARENTS=a@example.test\n")
+    config.chmod(0o600)
+    assert installer.settings(config)["ROUTINE_PARENTS"]=="a@example.test"
+    config.chmod(0o644)
+    with pytest.raises(ValueError):
+        installer.settings(config)
+    config.chmod(0o600)
+    for bad in ["ROUTINE_PORT=0","ROUTINE_PARENTS=other","UNSAFE=true"]:
+        config.write_text("ROUTINE_ORIGIN=https://host.example.ts.net:8445\nROUTINE_PARENTS=a@example.test\n"+bad+"\n")
+        with pytest.raises(ValueError):
+            installer.settings(config)
+
+@pytest.mark.parametrize("failure",["pull","snapshot","start","health","none"])
+def test_isolated_update_rolls_back(failure):
+    actions=[]
+    class Service:
+        def __getattr__(self, key):
+            def call():
+                actions.append(key)
+                if key==failure:
+                    raise RuntimeError(key)
+                if key=="existing":
+                    return True
+            return call
+    if failure=="none":
+        installer.update(Service())
+        assert actions==["existing","pull","snapshot","park","start","health","retire"]
+    else:
+        with pytest.raises(RuntimeError):
+            installer.update(Service())
+        if failure in ("pull","snapshot"):
+            assert "park" not in actions
+        else:
+            assert actions[-2:]==["discard","resume"]
+            assert "retire" not in actions
