@@ -51,3 +51,19 @@ def test_isolated_update_rolls_back(failure):
         else:
             assert actions[-2:]==["discard","resume"]
             assert "retire" not in actions
+
+
+def test_container_planner_mount(tmp_path, monkeypatch):
+    service = installer.Clock.__new__(installer.Clock)
+    service.root, service.image = tmp_path, IMAGE
+    service.data, service.tablets = tmp_path/'data', tmp_path/'tablets'
+    calls = []
+    monkeypatch.setattr(installer, 'docker', lambda *args: calls.append(args))
+    service.start()
+    setting = 'ROUTINE_PLANNER_SOCKET=/planner-ipc/clock.sock'
+    assert setting not in calls[0]
+    ipc = tmp_path/'planner-ipc'
+    ipc.mkdir()
+    service.start()
+    assert setting in calls[2]
+    assert 'type=bind,src=' + str(ipc) + ',dst=/planner-ipc' in calls[2]

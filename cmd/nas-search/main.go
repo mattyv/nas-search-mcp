@@ -215,7 +215,8 @@ func main() {
 	var hunchDelete *hunchApproval
 	var publicServer *http.Server
 	if issuer := os.Getenv("NAS_OAUTH_ISSUER"); issuer != "" && !stdio {
-		auth, authErr := oauth.New(oauth.Config{ServiceUpgrades: os.Getenv("NAS_UPGRADE_DIR") != "", Issuer: issuer, DatabasePath: env("NAS_OAUTH_DB", a.Data+"/oauth.sqlite3"), PasswordHash: os.Getenv("NAS_OAUTH_PASSWORD_HASH"), ClientID: os.Getenv("NAS_OAUTH_CLIENT_ID"), ClientSecretHash: os.Getenv("NAS_OAUTH_CLIENT_SECRET_HASH"), RedirectURIs: folderList(os.Getenv("NAS_OAUTH_LOCAL_REDIRECTS")), ChatGPTRedirectURI: os.Getenv("NAS_OAUTH_CHATGPT_REDIRECT"), PasskeyMode: passkeyMode(issuer)})
+		plannerSocket := os.Getenv("NAS_CLOCK_PLANNER_SOCKET")
+		auth, authErr := oauth.New(oauth.Config{ClockPlanner: plannerSocket != "", ServiceUpgrades: os.Getenv("NAS_UPGRADE_DIR") != "", Issuer: issuer, DatabasePath: env("NAS_OAUTH_DB", a.Data+"/oauth.sqlite3"), PasswordHash: os.Getenv("NAS_OAUTH_PASSWORD_HASH"), ClientID: os.Getenv("NAS_OAUTH_CLIENT_ID"), ClientSecretHash: os.Getenv("NAS_OAUTH_CLIENT_SECRET_HASH"), RedirectURIs: folderList(os.Getenv("NAS_OAUTH_LOCAL_REDIRECTS")), ChatGPTRedirectURI: os.Getenv("NAS_OAUTH_CHATGPT_REDIRECT"), PasskeyMode: passkeyMode(issuer)})
 		if authErr != nil {
 			log.Fatal("OAuth configuration invalid; refusing to start")
 		}
@@ -267,6 +268,7 @@ func main() {
 			readTimeout = 120 * time.Second
 		}
 		publicMCP := buildMCPServer(a, approval, uploads)
+		addClockPlanner(publicMCP, plannerSocket)
 		extraRoutes := map[string]http.Handler{}
 		if mem != nil {
 			hunchDelete = newHunchApproval(issuer, mem.editorOrigin, mem.client, mem.roots)

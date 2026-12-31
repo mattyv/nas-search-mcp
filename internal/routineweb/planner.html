@@ -11,7 +11,7 @@
 <p>Enter steps in order. Clear both fields to remove a step.</p>
 <div class="inputs step"><span>Activity</span><span>Minutes</span></div>
 {{range slice .Rows 0 3}}{{template "step" .}}{{end}}
-<details class="extra" {{if (index .Rows 3).Name}}open{{end}}><summary>Steps 4 to 12</summary>
+<details class="extra" {{if .ExtraOpen}}open{{end}}><summary>Steps 4 to 12</summary>
 {{range slice .Rows 3}}{{template "step" .}}{{end}}
 </details>
 <button class="primary" name="action" value="template">Save template</button>
@@ -36,7 +36,7 @@
 {{if .Dated}}<option value="">Day off</option>{{end}}
 {{range .Templates}}<option value="{{.Name}}" {{if eq .Name $.Template}}selected{{end}}>{{.Name}}</option>{{end}}
 </select></label>
-<label>Departure time<input type="time" name="time" value="{{inputTime .End}}" {{if not .Dated}}required{{end}}></label>
+<label>Finish time<input type="time" name="time" value="{{inputTime .End}}" {{if not .Dated}}required{{end}}></label>
 {{if .Dated}}<p>A day off clears the whole date and ignores the time. A routine changes only the times it covers.</p>
 {{else}}<label class="skip"><input type="checkbox" name="skip" {{if .SkipHolidays}}checked{{end}}> Skip Hong Kong public holidays</label>
 <label class="skip"><input type="checkbox" name="school" {{if .SkipSchool}}checked{{end}}> Skip AISHK school breaks</label>{{end}}
@@ -133,16 +133,16 @@ fieldset{border:0}
 </section>
 <section id="templates">
 <h2>Templates</h2>
-<p>Steps count back from departure. Editing a template updates every schedule that uses it.</p>
-{{range .Templates}}<details><summary>{{.Name}}<small>{{len .Steps}} {{if eq (len .Steps) 1}}step{{else}}steps{{end}} · Edit</small></summary>
+<p>Steps count back from the finish time. Editing a template updates every schedule that uses it.</p>
+{{range .Templates}}<details {{if and $.FailedTemplate $.FailedTemplate.Existing (eq $.FailedTemplate.Name .Name)}}open{{end}}><summary>{{.Name}}<small>{{len .Steps}} {{if eq (len .Steps) 1}}step{{else}}steps{{end}} · Edit</small></summary>
 {{template "templateEditor" ($.Editor .)}}</details>{{end}}
-<details {{if not .Templates}}open{{end}}><summary>New template</summary>
+<details {{if or (not .Templates) (and .FailedTemplate (not .FailedTemplate.Existing))}}open{{end}}><summary>New template</summary>
 <p>Try this school morning or edit the name and steps. Saving an existing name updates that template.</p>
 {{template "templateEditor" .Example}}</details>
 </section>
 <section id="schedules">
 <h2>Weekly schedules</h2>
-<p>Choose the days and the time you need to leave.</p>
+<p>Choose the days and when the routine should finish. A 10-minute routine ending at 8 pm starts at 7:50 pm.</p>
 {{range $i,$r:=.Rules}}{{if not .Date}}
 <details><summary>{{.Template}} · {{minute .End}}<small>{{dayList .Mask}}{{if .SkipHolidays}} · Skips public holidays{{end}}{{if .SkipSchool}} · Skips AISHK breaks{{end}}</small></summary>
 {{template "schedule" ($.RuleForm $i .)}}</details>{{end}}{{end}}

@@ -21,19 +21,32 @@ type plannerService interface {
 const plannerPath = "/planner"
 
 func (s *server) showPlanner(w http.ResponseWriter, r *http.Request, status int, notice string) {
+	s.showPlannerForm(w, r, status, notice, nil)
+}
+
+func (s *server) showPlannerForm(w http.ResponseWriter, r *http.Request, status int, notice string, failed *templateForm) {
 	week, err := s.plans.Planner(r.Context())
 	if err != nil {
 		unavailable(w)
 		return
 	}
-	data := plannerPage{Week: week, HasCalendar: s.calendar != nil, Preview: s.origin == PreviewOrigin, Notice: notice}
+	if failed != nil {
+		for _, saved := range week.Templates {
+			if saved.Name == failed.Name {
+				failed.Existing = true
+				break
+			}
+		}
+	}
+	data := plannerPage{Week: week, HasCalendar: s.calendar != nil, Preview: s.origin == PreviewOrigin, Notice: notice, FailedTemplate: failed}
 	renderPage(w, status, plannerScreen, data)
 }
 
 func (s *server) editPlanner(w http.ResponseWriter, r *http.Request, actor string) {
 	change, ok := planChange(r.PostForm, actor)
 	if !ok {
-		http.Error(w, "Check the template, dates and times. Return to the planner and try again.", 400)
+		notice, failed := templateValidation(r.PostForm)
+		s.showPlannerForm(w, r, http.StatusBadRequest, notice, failed)
 		return
 	}
 	status, err := s.plans.ChangePlan(r.Context(), change)
@@ -49,7 +62,7 @@ func (s *server) editPlanner(w http.ResponseWriter, r *http.Request, actor strin
 	case "active":
 		s.showPlanner(w, r, 409, "That change would interrupt the current step. Try again when it ends.")
 	case "invalid":
-		s.showPlanner(w, r, 400, "No changes saved. Check that steps fit before departure, schedules at the same level do not overlap and any template you remove is unused.")
+		s.showPlanner(w, r, 400, "No changes saved. Check that steps fit before the finish time, schedules at the same level do not overlap and any template you remove is unused.")
 	case "unavailable":
 		message := "Could not refresh holidays from 1823. Saved dates are unchanged."
 		if change.Action == "school" {
@@ -182,8 +195,9 @@ func weekday(day int) bool {
 type plannerPage struct {
 	HasCalendar bool
 	routine.Week
-	Preview bool
-	Notice  string
+	Preview        bool
+	Notice         string
+	FailedTemplate *templateForm
 }
 
 type ruleForm struct {
@@ -215,16 +229,36 @@ type templateForm struct {
 	Revision int64
 	Existing bool
 	Name     string
-	Rows     []routine.Step
+	Rows     []templateRow
+}
+
+func (f templateForm) ExtraOpen() bool {
+	for _, row := range f.Rows[3:] {
+		if row.Name != "" || row.Minutes != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (p plannerPage) Editor(t routine.Template) templateForm {
-	form := templateForm{Revision: p.Revision, Existing: true, Name: t.Name, Rows: make([]routine.Step, maxRows)}
-	copy(form.Rows, t.Steps)
+	if p.FailedTemplate != nil && p.FailedTemplate.Existing && p.FailedTemplate.Name == t.Name {
+		return *p.FailedTemplate
+	}
+	form := templateForm{Revision: p.Revision, Existing: true, Name: t.Name, Rows: make([]templateRow, maxRows)}
+	for i, step := range t.Steps {
+		if i >= maxRows {
+			break
+		}
+		form.Rows[i] = templateRow{Name: step.Name, Minutes: strconv.Itoa(step.Minutes)}
+	}
 	return form
 }
 
 func (p plannerPage) Example() templateForm {
+	if p.FailedTemplate != nil && !p.FailedTemplate.Existing {
+		return *p.FailedTemplate
+	}
 	form := p.Editor(routine.Template{Name: "School morning", Steps: []routine.Step{
 		{Name: "Get dressed", Minutes: 15}, {Name: "Breakfast", Minutes: 20}, {Name: "Brush teeth", Minutes: 2},
 	}})
@@ -234,6 +268,31 @@ func (p plannerPage) Example() templateForm {
 		form.Name = ""
 	}
 	return form
+}
+
+type templateRow struct{ Name, Minutes string }
+
+// Keep raw form values so a validation error never discards a parent's entries.
+func templateValidation(f url.Values) (string, *templateForm) {
+	const fallback = "Check the template, dates and times. No changes saved."
+	if f.Get("action") != "template" {
+		return fallback, nil
+	}
+	names, minutes := f["step"], f["minutes"]
+	if len(names) != len(minutes) || len(names) > maxRows {
+		return fallback, nil
+	}
+	form := &templateForm{Name: f.Get("template"), Rows: make([]templateRow, maxRows)}
+	form.Revision, _ = strconv.ParseInt(f.Get("revision"), 10, 64)
+	for i := range names {
+		form.Rows[i] = templateRow{Name: names[i], Minutes: minutes[i]}
+	}
+	for i := range names {
+		if (strings.TrimSpace(names[i]) == "") != (minutes[i] == "") {
+			return "Step " + strconv.Itoa(i+1) + " needs both an activity and minutes, or neither.", form
+		}
+	}
+	return fallback, form
 }
 
 func planDate(date string) time.Time { d, _ := time.Parse(time.DateOnly, date); return d }

@@ -58,7 +58,7 @@ func TestPlannerView(t *testing.T) {
 	h, f := plannerHandler(t)
 	contains(t, response(t, h, request(parents[0], nil), 200), `href="/planner"`)
 	body := response(t, h, planRequest(nil), 200)
-	contains(t, body, "Weekly planner", "Hong Kong", "Morning &lt;A&gt;", "7:25 AM", "7:35 AM", "School &amp; bag", "First day &lt;2027&gt;", "Day off", "1823", "17", "Refresh holidays",
+	contains(t, body, "Weekly planner", "Finish time", "Hong Kong", "Morning &lt;A&gt;", "7:25 AM", "7:35 AM", "School &amp; bag", "First day &lt;2027&gt;", "Day off", "1823", "17", "Refresh holidays",
 		"School morning", "Get dressed", "Breakfast", "Brush teeth", `value="15"`, `value="20"`, `value="2"`, `name="revision" value="9"`, `name="index" value="0"`, `value="delete-rule"`, `value="delete-template"`, `name="viewport"`)
 	for _, day := range f.week.Days {
 		contains(t, body, `datetime="`+day.Date+`"`)
@@ -229,5 +229,25 @@ func TestPlannerSchoolRule(t *testing.T) {
 	}
 	if len(f.writes) != 4 {
 		t.Fatal("invalid flag reached store")
+	}
+}
+
+func TestPlannerTemplateValidationPreservesEntries(t *testing.T) {
+	h, f := plannerHandler(t)
+	form, _ := url.ParseQuery("revision=9&action=template&template=Evening&step=Read&minutes=10&step=Wash&minutes=5&step=&minutes=2")
+	body := response(t, h, planRequest(form), 400)
+	contains(t, body, "Weekly planner", `role="alert"`, "Step 3 needs both an activity and minutes, or neither.", `value="Evening"`, `value="Read"`, `value="10"`, `value="Wash"`, `value="5"`, `value="2"`, `<details open><summary>New template</summary>`)
+	if len(f.writes) != 0 {
+		t.Fatal("invalid edit reached store")
+	}
+}
+
+func TestPlannerExistingTemplateValidationPreservesHiddenRows(t *testing.T) {
+	h, f := plannerHandler(t)
+	form := url.Values{"revision": {"8"}, "action": {"template"}, "template": {"Morning <A>"}, "step": {"Read", "", "", "", ""}, "minutes": {"10", "", "", "", "3"}}
+	body := response(t, h, planRequest(form), 400)
+	contains(t, body, "Step 5 needs both an activity and minutes, or neither.", `<details open><summary>Morning &lt;A&gt;`, `<details class="extra" open>`, `value="3"`, `name="revision" value="8"`)
+	if len(f.writes) != 0 {
+		t.Fatal("invalid edit reached store")
 	}
 }

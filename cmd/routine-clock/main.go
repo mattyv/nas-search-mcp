@@ -102,7 +102,16 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 		store.Close()
 		return nil, nil, err
 	}
-	return h, watchCalendar(store), nil
+	stopPlanner := func() {}
+	if socket := os.Getenv("ROUTINE_PLANNER_SOCKET"); socket != "" {
+		stopPlanner, err = servePlannerSocket(socket, routinemcp.PlannerHandler(store))
+		if err != nil {
+			store.Close()
+			return nil, nil, err
+		}
+	}
+	stopCalendar := watchCalendar(store)
+	return h, func() { stopPlanner(); stopCalendar() }, nil
 }
 
 func parentRoutes(store *routine.Store, origin string, parents []string, token string) (http.Handler, error) {
