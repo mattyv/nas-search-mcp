@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/mattyv/nas-search-mcp/internal/routine"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -57,12 +58,16 @@ func (p remotePlanner) call(ctx context.Context, name string, in, out any) (*mcp
 	if p.allowed == nil || !p.allowed(ctx) {
 		return nil, errors.New("Reconnect NAS and approve clock " + p.permission + " access")
 	}
+	// Bound both the full exchange and individual HTTP requests, including
+	// SDK cleanup requests that may outlive the incoming context.
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", p.socket)
 	}}
 	defer transport.CloseIdleConnections()
 	client := mcp.NewClient(&mcp.Implementation{Name: "nas-clock-planner", Version: "1"}, nil)
-	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: "http://clock" + Path, HTTPClient: &http.Client{Transport: transport}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: "http://clock" + Path, HTTPClient: &http.Client{Transport: transport, Timeout: 4 * time.Second}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
 	if err != nil {
 		return nil, errors.New("clock planner unavailable")
 	}

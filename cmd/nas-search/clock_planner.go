@@ -13,3 +13,11 @@ func addClockPlanner(server *mcp.Server, socket string) {
 		routinemcp.RegisterRemoteTimers(server, socket, oauth.ClockTimersAllowed)
 	}
 }
+
+func clockTool(name string) bool {
+	switch name {
+	case "routine_state", "routine_timer", "routine_adjust", "routine_week", "routine_template", "routine_schedule":
+		return true
+	}
+	return false
+}

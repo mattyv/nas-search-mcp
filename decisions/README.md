@@ -1158,3 +1158,11 @@ Duration timers can be extended within a day of their start. Fixed deadlines sta
 - Initially registration returned three tools, the gateway rejected timer calls as unknown, and the adjustment example returned invalid instead of applied.
 - Run scripts/build-core.sh for the Dafny decision rules and generated executable tests. Verification passed. The proofs exclude the socket, consent, time parsing and storage adapters.
 - Run TMPDIR=/tmp go test -race -tags sqlite_fts5 ./... and python3 -m pytest -q tests_install/test_clock*.py tests_install/test_oauth*.py. Focused Go tests passed with a real Unix socket, MCP client and temporary SQLite database. Tests cover replay, permission denial, Hong Kong deadlines, stale changes, conflicts and display snapshots. The 30 installer and OAuth tests passed using simulated installation dependencies.
+
+## D088 — Keep clock commands responsive during search
+
+**Status** Accepted for the private trial. Live verification pending.
+
+The six clock calls shared a single worker with search. A slow search could hold a clock request until a client disconnected or the server returned HTTP 429. The observed live errors did not identify which limit fired. Isolate the six named calls on one worker, keeping authentication, per-client budgets and the shared queue cap intact. Bound the local socket exchange to eight seconds and each HTTP request to four seconds, including SDK cleanup. A lost response can still mean a write committed. Read the clock before deciding what to do and preserve command IDs on retries.
+
+The change affects HTTP transport only. No scheduling decisions changed. Before the fix, blocked search delayed clock status and a blocked clock delayed search. A silent Unix socket took 25 seconds to release a call with a 15-second caller deadline. All three examples passed after the change with TMPDIR=/tmp go test -race -tags sqlite_fts5 ./cmd/nas-search ./internal/routinemcp -run 'TestPublic|TestSlowClockDoes|TestUnresponsiveSocket|TestRemotePlanner|TestOneOff'. These tests use controlled slow handlers and a local socket. scripts/build-core.sh passed without generated changes. The clock and OAuth Python suites passed 30 tests.
