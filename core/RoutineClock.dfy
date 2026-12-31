@@ -57,6 +57,26 @@ module RoutineClock {
   const Highest: int := 9223372036854775807
   const Lowest: int := -9223372036854775808
 
+  // A later boot must have begun at or after the server observation.
+  // A wall time of -1 means automatic time is unavailable.
+  function CacheTime(savedBoot: int, boot: int, received: int, elapsed: int,
+                     server: int, wall: int, until: int): (estimate: int)
+    ensures estimate == -1 || 0 <= server <= estimate < until <= Highest
+    ensures estimate != -1 <==>
+      0 <= savedBoot <= boot && received >= 0 && elapsed >= 0 && 0 <= server < until <= Highest &&
+      (if savedBoot == boot then received <= elapsed && server + elapsed - received < until
+       else server + elapsed <= wall < until)
+    ensures estimate != -1 && savedBoot == boot ==> estimate == server + elapsed - received
+    ensures estimate != -1 && savedBoot < boot ==> estimate == wall && wall - elapsed >= server
+  {
+    if savedBoot < 0 || boot < savedBoot || received < 0 || elapsed < 0 ||
+       server < 0 || until <= server || until > Highest then -1
+    else
+      var now := if boot == savedBoot then server + (elapsed - received) else wall;
+      if boot != savedBoot && now - elapsed < server then -1
+      else if InSlot(now, server, until) then now else -1
+  }
+
   // Pause keeps the exact duration. Invalid resumes produce no future deadline.
   function PauseMillis(now: int, deadline: int): nat
     ensures PauseMillis(now, deadline) == 0 <==> deadline <= now

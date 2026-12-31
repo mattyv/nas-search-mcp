@@ -1058,3 +1058,13 @@ Keep recurrence, holiday handling and queue projection on the service. Read both
 - `go test -count=1 -tags sqlite_fts5 ./internal/routine -run TestOffline` failed three examples on an empty forecast. Real SQLite now covers an active step, a manual queue, restoration at the original deadline, a day off and the final midnight.
 - `go test -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock -run 'TestOffline|TestNoPartialOffline'` failed four groups before routing. Race tests passed for the real demo and SQLite, including credential separation and origin handling. An oversized reader fixture exercised the response limit.
 - Device persistence, elapsed-time anchoring and HTTP delivery are outside the proofs. Test real hardware reboot recovery and performance on the NAS before enabling a persistent endpoint.
+
+## D079 — Restore an unexpired display week after an emulator reboot
+
+**Status** Accepted for debug preview. Supersedes D078's same-boot restriction for automatic-time devices.
+
+Use the server observation plus elapsed time within a boot. After a higher Android boot count, permit the automatic wall clock only when the inferred boot instant is at least the saved observation and the week is still valid. Unknown or decreasing boot counts, inconsistent elapsed times and expired observations require a fresh connection. Save the new elapsed-time anchor before showing the recovered step. The rule bounds the supplied estimate. It cannot prove the tablet clock is correct or launch the app.
+
+- `dafny verify core/RoutineClock.dfy` failed one postcondition with the unavailable-time placeholder and passed all 18 after implementation. `scripts/build-core.sh` verified 209 and passed executable checks. Six build-pin tests passed.
+- `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^TestClockCacheTime$'` initially reported six mismatches. Generated Go and Java passed the same 20 examples, including the exclusive cutoff and integer boundaries. Clock package race checks and policy vet passed.
+- The disconnected Android emulator advanced from boot count 2 to 3. After explicit relaunch, the cached dressing timer resumed and advanced to breakfast without the server. Physical device provisioning and automatic launch remain untested.

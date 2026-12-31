@@ -87,6 +87,26 @@ func (_static *CompanionStruct_Default___) InSlot(now _dafny.Int, start _dafny.I
 func (_static *CompanionStruct_Default___) ValidSlot(previousEnd _dafny.Int, start _dafny.Int, end _dafny.Int, until _dafny.Int) bool {
 	return ((((previousEnd).Sign() != -1) && ((previousEnd).Cmp(start) <= 0)) && (Companion_Default___.InSlot(start, start, end))) && ((end).Cmp(until) <= 0)
 }
+func (_static *CompanionStruct_Default___) CacheTime(savedBoot _dafny.Int, boot _dafny.Int, received _dafny.Int, elapsed _dafny.Int, server _dafny.Int, wall _dafny.Int, until _dafny.Int) _dafny.Int {
+	if (((((((savedBoot).Sign() == -1) || ((boot).Cmp(savedBoot) < 0)) || ((received).Sign() == -1)) || ((elapsed).Sign() == -1)) || ((server).Sign() == -1)) || ((until).Cmp(server) <= 0)) || ((until).Cmp(Companion_Default___.Highest()) > 0) {
+		return _dafny.IntOfInt64(-1)
+	} else {
+		var _0_now _dafny.Int = (func() _dafny.Int {
+			if (boot).Cmp(savedBoot) == 0 {
+				return (server).Plus((elapsed).Minus(received))
+			}
+			return wall
+		})()
+		_ = _0_now
+		if ((boot).Cmp(savedBoot) != 0) && (((_0_now).Minus(elapsed)).Cmp(server) < 0) {
+			return _dafny.IntOfInt64(-1)
+		} else if Companion_Default___.InSlot(_0_now, server, until) {
+			return _0_now
+		} else {
+			return _dafny.IntOfInt64(-1)
+		}
+	}
+}
 func (_static *CompanionStruct_Default___) PauseMillis(now _dafny.Int, deadline _dafny.Int) _dafny.Int {
 	return Companion_Default___.RemainingMillis(now, deadline)
 }
@@ -255,11 +275,11 @@ func (_static *CompanionStruct_Default___) ReviewOffline() _dafny.Int {
 func (_static *CompanionStruct_Default___) SendOffline() _dafny.Int {
 	return _dafny.IntOfInt64(3)
 }
-func (_static *CompanionStruct_Default___) Lowest() _dafny.Int {
-	return _dafny.IntOfInt64(-9223372036854775808)
-}
 func (_static *CompanionStruct_Default___) Highest() _dafny.Int {
 	return _dafny.IntOfInt64(9223372036854775807)
+}
+func (_static *CompanionStruct_Default___) Lowest() _dafny.Int {
+	return _dafny.IntOfInt64(-9223372036854775808)
 }
 func (_static *CompanionStruct_Default___) NotDue() _dafny.Int {
 	return _dafny.Zero
