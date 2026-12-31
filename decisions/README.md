@@ -1024,3 +1024,15 @@ The shared rule discards an expired intent, waits offline and requires review fo
 
 - The initial offline postcondition failed with 14 other obligations verified. The completed routine module passed 15. The full core build passed 198 with zero errors and regenerated Go. The Go placeholder failed 11 of 14 shared cases before the generated adapter passed all 14.
 - The first HTTP tests failed on missing routes and instance validation. The production isolation test was corrected to expect the existing denial response. The race suite for routinecommand, routine-clock, policy, routine, routineweb and routinedisplay exercises the real store, replay, stale confirmations, expiry and instance isolation. No live credentials or household records are involved.
+
+## D076 — Plan a school morning from its departure time
+
+**Status** Accepted for local preview. No deployment.
+
+Parents share reusable templates and seven days of Hong Kong local time. The planner has its own revision so a future edit leaves an outstanding manual timer confirmation valid. A single SQLite transaction saves the plan and any immediate timer change. A running step is protected. After a manual timer or queue ends, the next read resolves the current scheduled interval at its original deadline. Date exceptions override only the interval they cover. A day off covers the whole day.
+
+The parent can explicitly refresh the [1823 holiday list](https://www.1823.gov.hk/en/hong-kong-public-holidays-ical). Fetch outside the write lock and check the revision again inside. Keep the previous list if retrieval fails. School closures and personal calendars are separate.
+
+- The initial Dafny implementations failed three planning obligations and two activation obligations. `scripts/build-core.sh` then verified 206 with zero errors. The generated Go adapter passed all four previously failing groups under `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^Test(Plan|PrepareRoutine|RoutineDay)'`.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine` first rejected saves in six planner examples. Five HTTP groups under `./internal/routineweb` failed on the missing route. A real SQLite round trip caught the example overwriting an existing template. All passed with the implementation. Further checks cover midnight, rollback and a stale refresh.
+- Four feed test groups failed before parsing was implemented. `go test -race -count=1 -tags sqlite_fts5 ./internal/hkcalendar ./internal/routine ./internal/routineweb ./cmd/routine-clock` passed across the package runs. The calendar fixtures include simulated failures. Separately, `HKCALENDAR_LIVE=1 go test -count=1 -tags sqlite_fts5 -run '^TestLive1823$' -v ./internal/hkcalendar` retrieved 51 dates. The demo also imported 51 via the parent form.

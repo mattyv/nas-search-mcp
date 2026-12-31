@@ -30,6 +30,7 @@ type Service interface {
 
 type server struct {
 	service Service
+	plans   plannerService
 	origin  string
 	parents []string
 }
@@ -43,7 +44,8 @@ func New(service Service, origin string, parents []string) (http.Handler, error)
 			return nil, errors.New("invalid parent login")
 		}
 	}
-	return &server{service, origin, append([]string(nil), parents...)}, nil
+	plans, _ := service.(plannerService)
+	return &server{service: service, plans: plans, origin: origin, parents: append([]string(nil), parents...)}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -57,12 +59,17 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Parent access required.", 403)
 		return
 	}
-	if r.URL.Path != "/" {
+	planning := r.URL.Path == plannerPath && s.plans != nil
+	if r.URL.Path != "/" && !planning {
 		http.NotFound(w, r)
 		return
 	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
+		if planning {
+			s.showPlanner(w, r, 200, "")
+			return
+		}
 		state, err := s.service.Snapshot(r.Context())
 		if err != nil {
 			unavailable(w)
@@ -70,6 +77,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, 200, page{State: state})
 	case http.MethodPost:
+		if !s.readForm(w, r) {
+			return
+		}
+		if planning {
+			s.editPlanner(w, r, actor)
+			return
+		}
 		s.submit(w, r, actor)
 	default:
 		w.Header().Set("Allow", "GET, HEAD, POST")
@@ -77,21 +91,25 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) submit(w http.ResponseWriter, r *http.Request, actor string) {
+func (s *server) readForm(w http.ResponseWriter, r *http.Request) bool {
 	if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin {
 		http.Error(w, "Use the clock page to make changes.", 403)
-		return
+		return false
 	}
 	format, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || format != "application/x-www-form-urlencoded" {
 		http.Error(w, "Expected a form.", 415)
-		return
+		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if r.ParseForm() != nil {
 		badForm(w)
-		return
+		return false
 	}
+	return true
+}
+
+func (s *server) submit(w http.ResponseWriter, r *http.Request, actor string) {
 	cmd, ok := command(r.PostForm, actor)
 	if !ok {
 		badForm(w)
@@ -177,7 +195,8 @@ func unavailable(w http.ResponseWriter) {
 const PreviewOrigin = "https://preview.invalid"
 
 type page struct {
-	Preview bool
+	Preview    bool
+	HasPlanner bool
 	routine.State
 	Pending *routine.Plan
 	Notice  string
@@ -185,8 +204,13 @@ type page struct {
 
 func (s *server) render(w http.ResponseWriter, status int, data page) {
 	data.Preview = s.origin == PreviewOrigin
+	data.HasPlanner = s.plans != nil
+	renderPage(w, status, screen, data)
+}
+
+func renderPage(w http.ResponseWriter, status int, view *template.Template, data any) {
 	var body bytes.Buffer
-	if err := screen.Execute(&body, data); err != nil {
+	if err := view.Execute(&body, data); err != nil {
 		unavailable(w)
 		return
 	}

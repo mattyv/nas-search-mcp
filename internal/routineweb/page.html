@@ -33,7 +33,7 @@ button{flex:auto}
 </head>
 <body>
 <main>
-<header><h1>Routine Clock</h1><a href="/">Refresh</a></header>
+<header><h1>Routine Clock</h1><div class="row">{{if .HasPlanner}}<a href="/planner">Weekly planner</a>{{end}}<a href="/">Refresh</a></div></header>
 {{if .Preview}}<p class="alert">Local preview · Changes stay on this Mac and disappear when the preview stops.</p>{{end}}
 {{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
 <section>

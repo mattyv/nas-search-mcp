@@ -26,3 +26,13 @@ Outside the demo the route is disabled by default. A separate random `ROUTINE_DI
 ## Two-way local test
 
 Only a disposable demo accepts tablet commands. Its parent review endpoint is `GET /v1/review`. The preview sends one fixed deadline at a time to `POST /v1/commands`. Commands carry the demo instance, UUID, expected revision, choice, activity and absolute deadline. The service checks the revision at commit. Retrying the same payload after a lost reply returns the receipt. A new demo requires fresh confirmation. A queued edit must finish after all earlier steps. Neither endpoint is enabled in the persistent service.
+
+## Weekly planner
+
+Open `/planner` on the parent origin. Save a named template with up to 12 steps, choose weekdays and enter a departure time. The seven-day view uses Hong Kong time. For example, 15 minutes to dress, 20 for breakfast and two to brush teeth begin at 7:10 for a 7:47 departure. Midnight as a finish means the end of that day.
+
+Saving the same template name updates all its uses. Remove schedules before deleting their template. Date exceptions can replace part of a day or mark the entire day off. Overlapping entries at the same priority are rejected. A change that interrupts a running scheduled step must wait until that step ends.
+
+Use **Refresh holidays** to import public dates from 1823. Only schedules with holiday skipping enabled use the saved dates. A failed refresh preserves the previous list. Add school closures as date exceptions. Refresh is manual. There is no school or personal calendar connection in this preview.
+
+The demo database disappears when the process stops. The display learns scheduled steps while connected. It cannot calculate a future week independently while disconnected.

@@ -1,0 +1,168 @@
+{{define "step"}}
+<div class="inputs step">
+<input type="text" name="step" maxlength="48" value="{{.Name}}" aria-label="Activity" placeholder="Activity">
+<input type="number" name="minutes" min="1" max="1440" inputmode="numeric" {{if .Minutes}}value="{{.Minutes}}"{{end}} aria-label="Minutes" placeholder="Min">
+</div>
+{{end}}
+{{define "templateEditor"}}
+<form action="/planner" method="post">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<label>Template name<input name="template" value="{{.Name}}" placeholder="School morning" maxlength="48" {{if .Existing}}readonly{{end}} required></label>
+<p>Enter steps in order. Clear both fields to remove a step.</p>
+<div class="inputs step"><span>Activity</span><span>Minutes</span></div>
+{{range slice .Rows 0 3}}{{template "step" .}}{{end}}
+<details class="extra" {{if (index .Rows 3).Name}}open{{end}}><summary>Steps 4 to 12</summary>
+{{range slice .Rows 3}}{{template "step" .}}{{end}}
+</details>
+<button class="primary" name="action" value="template">Save template</button>
+{{if .Existing}}<details class="remove"><summary>Remove template</summary>
+<p>Remove assignments first if this template is in use.</p>
+<button name="action" value="delete-template" formnovalidate>Confirm removal</button></details>{{end}}
+</form>
+{{end}}
+{{define "schedule"}}
+<form action="/planner" method="post">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="index" value="{{.Index}}">
+{{if .Dated}}<label>Date<input type="date" name="date" value="{{.Date}}" required></label>
+{{else}}
+<fieldset><legend>Repeat on</legend>
+<div class="weekdays">
+{{range weekdays}}<label><input type="checkbox" name="day" value="{{.Bit}}" {{if checked $.Mask .Bit}}checked{{end}}><span>{{.Label}}</span></label>{{end}}
+</div>
+</fieldset>
+{{end}}
+<label>Routine<select name="template" {{if not .Dated}}required{{end}}>
+{{if .Dated}}<option value="">Day off</option>{{end}}
+{{range .Templates}}<option value="{{.Name}}" {{if eq .Name $.Template}}selected{{end}}>{{.Name}}</option>{{end}}
+</select></label>
+<label>Departure time<input type="time" name="time" value="{{inputTime .End}}" {{if not .Dated}}required{{end}}></label>
+{{if .Dated}}<p>A day off clears the whole date and ignores the time. A routine changes only the times it covers.</p>
+{{else}}<label class="skip"><input type="checkbox" name="skip" {{if .SkipHolidays}}checked{{end}}> Skip Hong Kong public holidays</label>{{end}}
+<button name="action" value="rule" class="primary">{{if .Dated}}Save exception{{else}}Save schedule{{end}}</button>
+{{if ge .Index 0}}<details class="remove"><summary>Remove this {{if .Dated}}exception{{else}}schedule{{end}}</summary>
+<button name="action" value="delete-rule" formnovalidate>Confirm removal</button></details>{{end}}
+</form>
+{{end}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1010">
+<title>Weekly planner · Routine Clock</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c1010;color:#f3f6f5;color-scheme:dark;font:1rem/1.45 system-ui,sans-serif;margin:0;--mint:#87dfcb;--muted:#afbfbb;--line:#303b38}
+main{margin:auto;max-width:45rem;padding:1.5rem 1rem 4rem;overflow-wrap:anywhere}
+header,nav,.inputs,.day summary,.day li,.skip{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+h1,h2,p,ol,fieldset{margin:0;padding:0}
+h1{font-size:clamp(1.45rem,6vw,2rem);letter-spacing:-.045em}
+h2{font-size:1.24rem;letter-spacing:-.025em}
+p,small,span{color:var(--muted);font-size:.91rem}
+header p{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;color:var(--mint);font-weight:650}
+nav{justify-content:flex-start;gap:.5rem;flex-wrap:wrap;padding:1rem 0 .5rem}
+a,button,input,select{min-height:2.8rem;border:0;border-radius:.75rem;font:inherit;padding:.6rem .75rem}
+button,a{color:var(--mint);background:#223630;font-weight:600;text-decoration:none;cursor:pointer;text-align:center}
+nav a{background:#18211f;color:#dbe6e2;font-size:.9rem;display:grid;place-items:center;flex:auto}
+section{margin-top:1.6rem;scroll-margin-top:1rem}
+section>p{margin:.35rem 0 .85rem}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:1rem 0;font-weight:600}
+summary::marker{color:var(--mint)}
+summary small{display:block;font-weight:450;margin:.18rem 0 0 1.28rem}
+.day{background:#141b19;padding:0 .9rem}
+.day:first-of-type{border:0;border-radius:1rem 1rem 0 0}
+.day:last-child{border-radius:0 0 1rem 1rem}
+.day summary{list-style:none;justify-content:flex-start}
+.day summary::-webkit-details-marker{display:none}
+.day summary::after{content:"+";margin-left:auto;color:var(--mint);font-size:1.1rem}
+.day[open] summary::after{content:"−"}
+time{flex:0 0 4.1rem;font-size:.84rem;color:var(--muted);font-weight:500}
+time b{display:block;font-size:1rem;color:#eff7f4}
+.day:first-of-type time b{color:var(--mint)}
+.day span{font-weight:450;min-width:0}
+.day em{color:#ffd298;display:block;font-style:normal}
+.day ol,.day p{padding:0 0 .75rem}
+.day li{padding:.35rem 0;font-size:.95rem}
+.day li span{font-variant-numeric:tabular-nums;white-space:nowrap}
+form{display:grid;gap:.75rem;padding:.25rem 0 1.1rem}
+form>*{min-width:0}
+label,legend{color:#cfdbd8;font-size:.94rem}
+select,input{display:block;width:100%;min-width:0;background:#171f1e;border:1px solid #455653;font-size:1rem;margin-top:.28rem;color:#fff}
+input[readonly]{color:var(--muted)}
+.step>*:last-child{flex:0 0 5.5rem}
+.step input{margin:0}
+.extra .inputs{margin-bottom:.75rem}
+fieldset{border:0}
+.weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:.4rem}
+.weekdays label{position:relative;cursor:pointer}
+.weekdays input{position:absolute;opacity:0;cursor:pointer;margin:0;height:100%}
+.weekdays span{display:grid;place-items:center;min-height:2.95rem;border-radius:.65rem;border:1px solid #43534f;font-size:clamp(.75rem,3.5vw,.96rem)}
+.weekdays input:checked+span,.primary{background:var(--mint);color:#06261e;font-weight:650}
+.skip{justify-content:flex-start;min-height:2.75rem}
+.skip input{width:1.35rem;min-height:1.35rem;accent-color:var(--mint);margin:0}
+.alert,.remove summary,.remove button{color:#ffc294}
+.alert{padding:1rem 0}
+.remove button{margin-top:.7rem}
+:focus-visible,.weekdays input:focus-visible+span{outline:3px solid #ffc58d;outline-offset:2px}
+@media(max-width:350px){main{padding-inline:.7rem} .day li{align-items:flex-start;flex-direction:column;gap:.15rem}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p>Routine Clock</p><h1>Weekly planner</h1></div><a href="/">Live clock</a></header>
+<nav aria-label="Planner sections"><a href="#templates">Templates</a><a href="#schedules">Schedules</a><a href="#exceptions">Exceptions</a><a href="#holidays">Holidays</a></nav>
+{{if .Preview}}<p class="alert">Local preview · Changes stay on this Mac and disappear when the preview stops.</p>{{end}}
+{{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
+<section>
+<h2>Next seven days</h2>
+<p>Hong Kong time · Select a day to see each step.</p>
+{{range $i,$day:=.Days}}
+<details class="day" {{if eq $i 0}}open{{end}}>
+<summary><time datetime="{{.Date}}"><b>{{if eq $i 0}}Today{{else}}{{badge .Date}}{{end}}</b>{{brief .Date}}</time>
+<span>{{if .Holiday}}<em>{{.Holiday}}</em>{{end}}
+{{with .Steps}}{{minute (index . 0).Start}} – {{minute (index . (last .)).End}}{{else}}No routine{{end}}</span></summary>
+{{if .Steps}}<ol>{{range .Steps}}<li>{{.Name}} <span>{{minute .Start}} – {{minute .End}}</span></li>{{end}}</ol>
+{{else}}<p>No steps planned for {{full .Date}}.</p>{{end}}
+</details>
+{{end}}
+</section>
+<section id="templates">
+<h2>Templates</h2>
+<p>Steps count back from departure. Editing a template updates every schedule that uses it.</p>
+{{range .Templates}}<details><summary>{{.Name}}<small>{{len .Steps}} {{if eq (len .Steps) 1}}step{{else}}steps{{end}} · Edit</small></summary>
+{{template "templateEditor" ($.Editor .)}}</details>{{end}}
+<details {{if not .Templates}}open{{end}}><summary>New template</summary>
+<p>Try this school morning or edit the name and steps. Saving an existing name updates that template.</p>
+{{template "templateEditor" .Example}}</details>
+</section>
+<section id="schedules">
+<h2>Weekly schedules</h2>
+<p>Choose the days and the time you need to leave.</p>
+{{range $i,$r:=.Rules}}{{if not .Date}}
+<details><summary>{{.Template}} · {{minute .End}}<small>{{dayList .Mask}}{{if .SkipHolidays}} · Skips holidays{{end}}</small></summary>
+{{template "schedule" ($.RuleForm $i .)}}</details>{{end}}{{end}}
+{{if .Templates}}<details><summary>Add weekly schedule</summary>{{template "schedule" .Weekly}}</details>
+{{else}}<p>Save a template first.</p>{{end}}
+</section>
+<section id="exceptions">
+<h2>Date exceptions</h2>
+<p>Adjust one day without changing the weekly schedule.</p>
+{{range $i,$r:=.Rules}}{{if .Date}}
+<details><summary>{{full .Date}}<small>{{if .Template}}{{.Template}} · {{minute .End}}{{else}}Day off{{end}}</small></summary>
+{{template "schedule" ($.RuleForm $i .)}}</details>{{end}}{{end}}
+<details><summary>Add date exception</summary>{{template "schedule" .Exception}}</details>
+</section>
+<section id="holidays">
+<h2>Hong Kong public holidays</h2>
+<p>Source · Hong Kong 1823 · {{.HolidayCount}} dates stored</p>
+<p>Refresh the official list separately from your date exceptions. Only schedules marked to skip holidays use this list.</p>
+<form method="post" action="/planner">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<button name="action" value="holidays">Refresh holidays</button>
+</form>
+</section>
+</main>
+</body>
+</html>

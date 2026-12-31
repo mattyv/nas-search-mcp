@@ -1459,4 +1459,82 @@ module Core {
   predicate RoutineQueueFits(count: int)
     ensures RoutineQueueFits(count) <==> 0 <= count <= 64
   { 0 <= count && count < 65 }
+
+  predicate PlanRevision(expected: int, current: int)
+    ensures PlanRevision(expected, current) <==> 0 <= expected == current < 9223372036854775807
+    ensures PlanRevision(expected, current) ==> 1 <= current + 1 <= 9223372036854775807
+  { expected == current && 0 <= current < 9223372036854775807 }
+
+  predicate RoutineDay(weekday: int, mask: int, holiday: bool, skipHolidays: bool)
+    ensures RoutineDay(weekday, mask, holiday, skipHolidays) <==>
+      0 <= weekday < 7 && 1 <= mask <= 127 && !(holiday && skipHolidays) &&
+      (mask / [1, 2, 4, 8, 16, 32, 64][weekday]) % 2 == 1
+  {
+    var bits := [1, 2, 4, 8, 16, 32, 64];
+    (!skipHolidays || !holiday) && 0 <= weekday < |bits| && 0 < mask < 128 &&
+      (mask / bits[weekday]) % 2 == 1
+  }
+
+  function PrepTotal(steps: seq<int>): int
+    decreases |steps|
+  { if |steps| == 0 then 0 else steps[0] + PrepTotal(steps[1..]) }
+
+  predicate PrepFits(endMinute: int, steps: seq<int>) {
+    RoutineMinutes(endMinute) && 1 <= |steps| <= 12 &&
+      (forall i | 0 <= i < |steps| :: steps[i] > 0) && PrepTotal(steps) <= endMinute
+  }
+
+  predicate ValidPrepStarts(starts: seq<int>, steps: seq<int>, endMinute: int)
+    requires |starts| == |steps|
+  {
+    forall i | 0 <= i < |steps| ::
+      0 <= starts[i] < endMinute &&
+      starts[i] + steps[i] == (if i + 1 == |steps| then endMinute else starts[i + 1])
+  }
+
+  method PrepareRoutine(endMinute: int, steps: seq<int>) returns (ok: bool, starts: seq<int>)
+    ensures ok <==> PrepFits(endMinute, steps)
+    ensures !ok ==> starts == []
+    ensures ok ==> |starts| == |steps| && starts[0] == endMinute - PrepTotal(steps)
+    ensures ok ==> ValidPrepStarts(starts, steps, endMinute)
+    decreases |steps|
+  {
+    ok := PrepFits(endMinute, steps);
+    if !ok {
+      starts := [];
+    } else {
+      var first := endMinute - PrepTotal(steps);
+      if |steps| == 1 {
+        assert steps[1..] == [] && PrepTotal([]) == 0;
+        starts := [first];
+        assert ValidPrepStarts(starts, steps, endMinute);
+      } else {
+        var tail := steps[1..];
+        assert forall i | 0 <= i < |tail| :: tail[i] == steps[i + 1] && tail[i] > 0;
+        assert PrepFits(endMinute, tail);
+        var valid, later := PrepareRoutine(endMinute, tail);
+        starts := [first] + later;
+        forall i | 0 <= i < |steps|
+          ensures 0 <= starts[i] < endMinute &&
+            starts[i] + steps[i] == (if i + 1 == |steps| then endMinute else starts[i + 1])
+        {
+          if i == 0 {
+            assert starts[1] == later[0] == endMinute - PrepTotal(tail);
+            assert PrepTotal(steps) == steps[0] + PrepTotal(tail);
+          } else {
+            assert later[i - 1] + tail[i - 1] == (if i == |tail| then endMinute else later[i]);
+            assert steps[i] == tail[i - 1] && starts[i] == later[i - 1];
+            if i + 1 < |steps| { assert starts[i + 1] == later[i]; }
+          }
+        }
+        assert ValidPrepStarts(starts, steps, endMinute);
+      }
+    }
+  }
+
+  function PlanActivation(current: bool, scheduled: bool, same: bool): (result: string)
+    ensures result == "manual" <==> current && !scheduled
+    ensures result == "active" <==> current && scheduled && !same
+    ensures result == "apply" <==> !current || (scheduled && same)
+  { if !current then "apply" else if !scheduled then "manual" else if !same then "active" else "apply" }
 }
