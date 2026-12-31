@@ -87,6 +87,20 @@ func TestBrowserLoginCopyIncludesUploadAction(t *testing.T) {
 	}
 }
 
+func TestBrowserSignInExcludesClockConsent(t *testing.T) {
+	b := newBrowserFixture(t)
+	b.s.cfg.ClockPlanner = true
+	start := b.request(t, "GET", "/upload/"+strings.Repeat("a", 43), nil)
+	page := b.request(t, "GET", start.Header().Get("Location"), nil)
+	if page.Code != http.StatusOK || strings.Contains(page.Body.String(), "family clock") {
+		t.Fatalf("browser action requested clock consent: %d %s", page.Code, page.Body.String())
+	}
+	var count int
+	if err := b.s.db.QueryRow("SELECT count(*) FROM oauth_clock_timer_consent").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("browser action recorded timer consent: count=%d error=%v", count, err)
+	}
+}
+
 func TestBrowserUploadTargetRequiresExactURLSafeTokenAndNoQuery(t *testing.T) {
 	b := newBrowserFixture(t)
 	for _, target := range []string{

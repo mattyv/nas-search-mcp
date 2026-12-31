@@ -989,6 +989,32 @@ func (_static *CompanionStruct_Default___) RoutineWrite(expected _dafny.Int, cur
 		return _dafny.UnicodeSeqOfUtf8Bytes("applied")
 	}
 }
+func (_static *CompanionStruct_Default___) RoutineAdjustWrite(expected _dafny.Int, current _dafny.Int, running bool, scheduled bool, choice _dafny.Sequence, replay bool, identical bool) _dafny.Sequence {
+	if replay {
+		if identical {
+			return _dafny.UnicodeSeqOfUtf8Bytes("replay")
+		} else {
+			return _dafny.UnicodeSeqOfUtf8Bytes("reused")
+		}
+	} else if ((((expected).Sign() == -1) || ((current).Sign() == -1)) || ((current).Cmp(_dafny.IntOfInt64(9223372036854775807)) >= 0)) || (!(_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("extend"), _dafny.UnicodeSeqOfUtf8Bytes("cancel"))).Contains(choice)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("invalid")
+	} else if (expected).Cmp(current) != 0 {
+		return _dafny.UnicodeSeqOfUtf8Bytes("stale")
+	} else if (!(running)) || (scheduled) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("invalid")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("applied")
+	}
+}
+func (_static *CompanionStruct_Default___) RoutineAdjustPlan(nameEmpty bool, deadline _dafny.Int, currentDeadline _dafny.Int) bool {
+	return ((nameEmpty) && ((deadline).Sign() == 0)) && ((currentDeadline).Sign() == 0)
+}
+func (_static *CompanionStruct_Default___) RoutineScanBound(now _dafny.Int, end _dafny.Int) bool {
+	return ((now).Cmp(end) <= 0) && ((end).Cmp((now).Plus((_dafny.IntOfInt64(65)).Times(_dafny.IntOfInt64(86400000)))) <= 0)
+}
+func (_static *CompanionStruct_Default___) RoutineScheduleBlocks(now _dafny.Int, end _dafny.Int, start _dafny.Int, finish _dafny.Int, ignoreCurrent bool) bool {
+	return (((now).Cmp(finish) < 0) && ((start).Cmp(end) < 0)) && (!((ignoreCurrent) && (((start).Cmp(now) <= 0) && ((now).Cmp(finish) < 0))))
+}
 func (_static *CompanionStruct_Default___) RoutineEnd(start _dafny.Int, duration _dafny.Int, deadline _dafny.Int) _dafny.Int {
 	if (start).Sign() == -1 {
 		return _dafny.Zero

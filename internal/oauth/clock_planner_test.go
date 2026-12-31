@@ -17,6 +17,9 @@ func TestClockPlannerConsentDisclosure(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "read and edit family clock schedules") {
 		t.Fatalf("planner permission missing from consent: %s", w.Body.String())
 	}
+	if !strings.Contains(w.Body.String(), "read, start, extend, and cancel live family clock timers") {
+		t.Fatalf("timer permission missing from consent: %s", w.Body.String())
+	}
 }
 
 func TestClockPlannerGrantFamilyConsent(t *testing.T) {
@@ -43,10 +46,13 @@ func TestClockPlannerGrantFamilyConsent(t *testing.T) {
 	if status != 200 {
 		t.Fatalf("exchange: %d %s", status, failure)
 	}
-	allowed := func(token string) bool {
+	allowed := func(token string) (bool, bool) {
 		t.Helper()
-		result := false
-		handler := s.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { result = ClockPlannerAllowed(r.Context()) }))
+		planner, timers := false, false
+		handler := s.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			planner = ClockPlannerAllowed(r.Context())
+			timers = ClockTimersAllowed(r.Context())
+		}))
 		req := httptest.NewRequest("POST", "/mcp", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		response := httptest.NewRecorder()
@@ -54,29 +60,36 @@ func TestClockPlannerGrantFamilyConsent(t *testing.T) {
 		if response.Code != 200 {
 			t.Fatalf("bearer rejected: %d", response.Code)
 		}
-		return result
+		return planner, timers
 	}
-	if !allowed(grant.AccessToken) {
-		t.Fatal("consented access denied")
+	if planner, timers := allowed(grant.AccessToken); !planner || !timers {
+		t.Fatalf("consented access denied: planner=%v timers=%v", planner, timers)
 	}
 	renewed, status, failure := s.exchange(s.cfg.ClientID, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {grant.RefreshToken}, "resource": {s.resource()}})
 	if status != 200 {
 		t.Fatalf("refresh: %d %s", status, failure)
 	}
-	if !allowed(renewed.AccessToken) {
-		t.Fatal("refresh lost consent")
+	if planner, timers := allowed(renewed.AccessToken); !planner || !timers {
+		t.Fatalf("refresh lost consent: planner=%v timers=%v", planner, timers)
 	}
 	s.cfg.ClockPlanner = false
-	if allowed(renewed.AccessToken) {
-		t.Fatal("disabled planner remained available")
+	if planner, timers := allowed(renewed.AccessToken); planner || timers {
+		t.Fatal("disabled clock access remained available")
 	}
 	s.cfg.ClockPlanner = true
+	_, err = s.db.Exec("DELETE FROM oauth_clock_timer_consent WHERE grant_key=(SELECT family FROM oauth_grants WHERE hash=?)", hash(renewed.AccessToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planner, timers := allowed(renewed.AccessToken); !planner || timers {
+		t.Fatalf("planner-only grant changed permissions: planner=%v timers=%v", planner, timers)
+	}
 	legacy := strings.Repeat("z", 43)
 	_, err = s.db.Exec("INSERT INTO oauth_grants(hash,kind,client,redirect,challenge,resource,family,expires) VALUES(?, 'access', ?, '', '', ?, 'legacy', ?)", hash(legacy), s.cfg.ClientID, s.resource(), time.Now().Add(time.Minute).Unix())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if allowed(legacy) {
-		t.Fatal("legacy grant acquired planner consent")
+	if planner, timers := allowed(legacy); planner || timers {
+		t.Fatal("legacy grant acquired clock consent")
 	}
 }

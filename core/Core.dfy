@@ -1436,6 +1436,37 @@ module Core {
     else "applied"
   }
 
+  function RoutineAdjustWrite(expected: int, current: int, running: bool, scheduled: bool,
+                              choice: string, replay: bool, identical: bool): (status: string)
+    ensures replay ==> status == (if identical then "replay" else "reused")
+    ensures status == "applied" <==>
+      (!replay && 0 <= expected == current < 9223372036854775807 &&
+       running && !scheduled && choice in {"extend", "cancel"})
+    ensures status == "stale" <==>
+      (!replay && 0 <= expected && 0 <= current < 9223372036854775807 &&
+       choice in {"extend", "cancel"} && expected != current)
+  {
+    if replay then (if identical then "replay" else "reused")
+    else if expected < 0 || current < 0 || current >= 9223372036854775807 || choice !in {"extend", "cancel"} then "invalid"
+    else if expected != current then "stale"
+    else if !running || scheduled then "invalid"
+    else "applied"
+  }
+
+  predicate RoutineAdjustPlan(nameEmpty: bool, deadline: int, currentDeadline: int)
+    ensures RoutineAdjustPlan(nameEmpty, deadline, currentDeadline) <==>
+      nameEmpty && deadline == 0 && currentDeadline == 0
+  { nameEmpty && deadline == 0 && currentDeadline == 0 }
+
+  predicate RoutineScanBound(now: int, end: int)
+    ensures RoutineScanBound(now, end) <==> now <= end <= now + 65 * 86400000
+  { now <= end <= now + 65 * 86400000 }
+
+  predicate RoutineScheduleBlocks(now: int, end: int, start: int, finish: int, ignoreCurrent: bool)
+    ensures RoutineScheduleBlocks(now, end, start, finish, ignoreCurrent) <==>
+      (now < finish && start < end && !(ignoreCurrent && start <= now < finish))
+  { now < finish && start < end && !(ignoreCurrent && start <= now < finish) }
+
   function RoutineEnd(start: int, duration: int, deadline: int): (end: int)
     ensures 0 <= end <= 9223372036854775807
     ensures end > 0 ==> start >= 0 && end > start

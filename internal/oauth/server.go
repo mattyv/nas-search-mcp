@@ -34,6 +34,13 @@ const scope = "files:read"
 
 type authenticatedKey struct{}
 type clockPlannerKey struct{}
+type clockTimersKey struct{}
+
+// ClockTimersAllowed reports timer consent attached to the authenticated grant.
+func ClockTimersAllowed(ctx context.Context) bool {
+	allowed, _ := ctx.Value(clockTimersKey{}).(bool)
+	return allowed
+}
 
 // ClockPlannerAllowed reports consent attached to the authenticated grant.
 func ClockPlannerAllowed(ctx context.Context) bool {
@@ -118,6 +125,7 @@ func New(c Config) (*Server, error) {
 	db.SetMaxOpenConns(1)
 	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS oauth_grants(hash TEXT PRIMARY KEY, kind TEXT NOT NULL, client TEXT NOT NULL, redirect TEXT NOT NULL, challenge TEXT NOT NULL, resource TEXT NOT NULL, family TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0); CREATE INDEX IF NOT EXISTS oauth_family ON oauth_grants(family);
  CREATE TABLE IF NOT EXISTS oauth_clock_consent (grant_key TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS oauth_clock_timer_consent (grant_key TEXT PRIMARY KEY);
  CREATE TRIGGER IF NOT EXISTS oauth_capacity BEFORE INSERT ON oauth_grants
  WHEN (SELECT count(*) FROM oauth_grants)>=4096 OR (NEW.kind='login' AND (SELECT count(*) FROM oauth_grants WHERE kind='login')>=256)
  BEGIN SELECT RAISE(ABORT,'oauth_capacity'); END;
@@ -266,7 +274,7 @@ func (s *Server) validAuthorizeWith(v url.Values, q rowQuerier) bool {
 	return redirectOK && v.Get("response_type") == "code" && v.Get("code_challenge_method") == "S256" && e == nil && len(challenge) == 32 && v.Get("resource") == s.clientResource(client) && (v.Get("scope") == "" || v.Get("scope") == wantedScope) && len(v.Get("state")) <= 1024 && len(v.Get("ui_locales")) <= 128
 }
 
-var page = template.Must(template.New("login").Parse(`<!doctype html><html><head><title>Authorize NAS search</title></head><body><h1>{{if .Browser}}Sign in to continue{{else if .ClockPlanner}}Allow NAS and family clock access?{{else if .ServiceUpgrades}}Allow NAS access and service upgrades?{{else}}Allow read-only NAS access?{{end}}</h1>{{if .Browser}}<p>Sign in again to open the requested file, submit an upload, review a Hunch deletion, or continue to upgrade approval. This sign-in is limited to this browser action.</p>{{else}}<p>This connector can search and read the folders enabled by the NAS owner.</p>{{end}}{{if .ClockPlanner}}<p>This connector can read and edit family clock schedules.</p>{{end}}{{if .ServiceUpgrades}}<p>This connector can also upgrade the search service from main when requested. Original files remain read-only.</p>{{end}}<p>Send authorization to {{.Destination}}.</p>{{if .Loopback}}<p>Warning: another local program could receive this authorization.</p>{{end}}<form method="post" action="/authorize"><input type="hidden" name="session" value="{{.Session}}"><label>NAS connector password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button name="consent" value="allow">{{if .Browser}}Continue{{else if .ClockPlanner}}Allow access{{else if .ServiceUpgrades}}Allow access and upgrades{{else}}Allow read-only access{{end}}</button></form></body></html>`))
+var page = template.Must(template.New("login").Parse(`<!doctype html><html><head><title>Authorize NAS search</title></head><body><h1>{{if .Browser}}Sign in to continue{{else if .ClockPlanner}}Allow NAS and family clock access?{{else if .ServiceUpgrades}}Allow NAS access and service upgrades?{{else}}Allow read-only NAS access?{{end}}</h1>{{if .Browser}}<p>Sign in again to open the requested file, submit an upload, review a Hunch deletion, or continue to upgrade approval. This sign-in is limited to this browser action.</p>{{else}}<p>This connector can search and read the folders enabled by the NAS owner.</p>{{end}}{{if .ClockPlanner}}<p>This connector can read and edit family clock schedules.</p><p>This connector can read, start, extend, and cancel live family clock timers.</p>{{end}}{{if .ServiceUpgrades}}<p>This connector can also upgrade the search service from main when requested. Original files remain read-only.</p>{{end}}<p>Send authorization to {{.Destination}}.</p>{{if .Loopback}}<p>Warning: another local program could receive this authorization.</p>{{end}}<form method="post" action="/authorize"><input type="hidden" name="session" value="{{.Session}}"><label>NAS connector password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label><button name="consent" value="allow">{{if .Browser}}Continue{{else if .ClockPlanner}}Allow access{{else if .ServiceUpgrades}}Allow access and upgrades{{else}}Allow read-only access{{end}}</button></form></body></html>`))
 
 // signInCSP accepts only a callback already checked by validAuthorizeWith.
 // Browsers can apply form-action to the callback redirect as well as the POST.
@@ -302,6 +310,14 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, e = s.db.Exec("INSERT INTO oauth_clock_consent(grant_key) VALUES(?)", hash(session)); e != nil {
+			s.db.Exec("DELETE FROM oauth_grants WHERE hash=?", hash(session))
+			grantError(w, e)
+			return
+		}
+		if _, e = s.db.Exec("DELETE FROM oauth_clock_timer_consent WHERE NOT EXISTS (SELECT 1 FROM oauth_grants WHERE (hash=grant_key OR family=grant_key) AND expires>?)", time.Now().Unix()); e == nil {
+			_, e = s.db.Exec("INSERT INTO oauth_clock_timer_consent(grant_key) VALUES(?)", hash(session))
+		}
+		if e != nil {
 			s.db.Exec("DELETE FROM oauth_grants WHERE hash=?", hash(session))
 			grantError(w, e)
 			return
@@ -389,6 +405,9 @@ func (s *Server) issueCode(w http.ResponseWriter, r *http.Request, tx *sql.Tx, s
 	}
 	if e == nil {
 		_, e = tx.Exec("UPDATE oauth_clock_consent SET grant_key=? WHERE grant_key=?", hash(code), hash(session))
+	}
+	if e == nil {
+		_, e = tx.Exec("UPDATE oauth_clock_timer_consent SET grant_key=? WHERE grant_key=?", hash(code), hash(session))
 	}
 	if e == nil {
 		// Owner consent makes the connection reusable even after all tokens
@@ -582,6 +601,7 @@ func (s *Server) Protect(next http.Handler) http.Handler {
 		parts := strings.Fields(header)
 		valid := false
 		plannerAllowed := false
+		timersAllowed := false
 		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") && len(parts[1]) == 43 {
 			// Opaque credentials require a database lookup. Bound active lookups
 			// instead of allowing unauthenticated requests to queue without limit.
@@ -605,9 +625,10 @@ func (s *Server) Protect(next http.Handler) http.Handler {
 				}
 			}
 			if acquired {
-				var n, consent int
-				e := s.db.QueryRowContext(r.Context(), "SELECT count(*), coalesce(max(EXISTS(SELECT 1 FROM oauth_clock_consent WHERE grant_key=oauth_grants.family)),0) FROM oauth_grants WHERE hash=? AND kind='access' AND resource=? AND expires>? AND used=0", hash(parts[1]), s.resource(), time.Now().Unix()).Scan(&n, &consent)
+				var n, consent, timerConsent int
+				e := s.db.QueryRowContext(r.Context(), "SELECT count(*), coalesce(max(EXISTS(SELECT 1 FROM oauth_clock_consent WHERE grant_key=oauth_grants.family)),0), coalesce(max(EXISTS(SELECT 1 FROM oauth_clock_timer_consent WHERE grant_key=oauth_grants.family)),0) FROM oauth_grants WHERE hash=? AND kind='access' AND resource=? AND expires>? AND used=0", hash(parts[1]), s.resource(), time.Now().Unix()).Scan(&n, &consent, &timerConsent)
 				plannerAllowed = s.cfg.ClockPlanner && consent == 1
+				timersAllowed = s.cfg.ClockPlanner && timerConsent == 1
 				<-s.validationGate
 				valid = e == nil && n == 1
 			} else if r.Context().Err() == nil {
@@ -635,6 +656,7 @@ func (s *Server) Protect(next http.Handler) http.Handler {
 		}
 		ctx := context.WithValue(r.Context(), authenticatedKey{}, hash(parts[1]))
 		ctx = context.WithValue(ctx, clockPlannerKey{}, plannerAllowed)
+		ctx = context.WithValue(ctx, clockTimersKey{}, timersAllowed)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

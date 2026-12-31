@@ -24,3 +24,18 @@ func RoutineMinutes(minutes int64) bool {
 func RoutineQueueFits(count int) bool {
 	return core.Companion_Default___.RoutineQueueFits(dafny.IntOf(count))
 }
+
+func RoutineAdjustWrite(expected, current int64, running, scheduled bool, choice string, replay, identical bool) string {
+	status := core.Companion_Default___.RoutineAdjustWrite(dafny.IntOfInt64(expected), dafny.IntOfInt64(current), running, scheduled, str(choice), replay, identical)
+	return dafny.SequenceVerbatimString(status, false)
+}
+
+func RoutineAdjustPlan(empty bool, deadline, currentDeadline int64) bool {
+	return core.Companion_Default___.RoutineAdjustPlan(empty, dafny.IntOfInt64(deadline), dafny.IntOfInt64(currentDeadline))
+}
+func RoutineScanBound(now, end int64) bool {
+	return core.Companion_Default___.RoutineScanBound(dafny.IntOfInt64(now), dafny.IntOfInt64(end))
+}
+func RoutineScheduleBlocks(now, end, start, finish int64, ignoreCurrent bool) bool {
+	return core.Companion_Default___.RoutineScheduleBlocks(dafny.IntOfInt64(now), dafny.IntOfInt64(end), dafny.IntOfInt64(start), dafny.IntOfInt64(finish), ignoreCurrent)
+}

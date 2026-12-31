@@ -59,16 +59,20 @@ func Open(path string, now func() time.Time) (*Store, error) {
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) Snapshot(ctx context.Context) (State, error) {
-	r, err := s.transact(ctx, nil)
+	r, err := s.transact(ctx, nil, false)
 	return r.State, err
 }
 func (s *Store) Apply(ctx context.Context, c Command) (Result, error) {
-	return s.transact(ctx, &c)
+	return s.transact(ctx, &c, false)
+}
+
+func (s *Store) Adjust(ctx context.Context, c Command) (Result, error) {
+	return s.transact(ctx, &c, true)
 }
 
 // BEGIN IMMEDIATE serializes writers even across separate service instances.
 // Read time only after the lock is acquired. A read can also consume expiry.
-func (s *Store) transact(ctx context.Context, c *Command) (Result, error) {
+func (s *Store) transact(ctx context.Context, c *Command, adjust bool) (Result, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Result{}, err
@@ -92,7 +96,11 @@ func (s *Store) transact(ctx context.Context, c *Command) (Result, error) {
 	}
 	r := Result{State: head.view()}
 	if c != nil {
-		r, err = head.submit(ctx, tx, *c)
+		if adjust {
+			r, err = head.adjust(ctx, tx, *c)
+		} else {
+			r, err = head.submit(ctx, tx, *c)
+		}
 		if err != nil {
 			return Result{}, err
 		}
@@ -141,10 +149,28 @@ func (h *snapshot) submit(ctx context.Context, tx *sql.Tx, c Command) (Result, e
 	case "replay":
 		r.AppliedRevision = revision
 	case "applied":
-		if !h.stage(c) {
+		staged := *h
+		staged.Queue = append([]Plan(nil), h.Queue...)
+		staged.Actors = append([]string(nil), h.Actors...)
+		if !staged.stage(c) {
 			r.Status = "invalid"
 			return r, nil
 		}
+		if c.Device == "clock-mcp" {
+			p, readErr := readPlanner(ctx, tx)
+			if readErr != nil {
+				return Result{}, readErr
+			}
+			overlap, checkErr := staged.overlapsSchedule(p, h.Scheduled)
+			if checkErr != nil {
+				return Result{}, checkErr
+			}
+			if overlap {
+				r.Status = "overlap"
+				return r, nil
+			}
+		}
+		*h = staged
 		if err = h.append(ctx, tx, &c); err != nil {
 			return Result{}, err
 		}
@@ -166,14 +192,7 @@ func (h *snapshot) stage(c Command) bool {
 		h.Following = nil
 		h.Current = begin(c.Plan, c.Actor, h.Now)
 	}
-	end := h.Current.Ends
-	for _, plan := range h.Queue {
-		if end == 0 {
-			return false
-		}
-		end = policy.RoutineEnd(end, plan.Duration, plan.Deadline)
-	}
-	return end != 0
+	return h.queueValid()
 }
 
 func begin(p Plan, actor string, start int64) *Activity {

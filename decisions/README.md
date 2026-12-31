@@ -1146,3 +1146,15 @@ Keep the existing planner revision checks, SQLite journal and verified schedulin
 - Before implementation, the registration test found zero tools, the OAuth test lacked a consent option, and three installer tests failed on missing mounts and a linked directory. The planner regression lost the submitted rows and the view test lacked Finish time.
 - After implementation, the focused Go tests and 25 clock installer tests passed. The socket integration uses real SQLite and an MCP client, checks seven evening occurrences, rejects a stale change and verifies the actor. Denial is tested separately. Installer tests simulate Docker. The listener lifecycle test covers a real local socket.
 - Run scripts/build-core.sh, TMPDIR=/tmp go test -race -tags sqlite_fts5 ./... and python3 -m pytest tests_install/test_clock*.py. The shorter temporary path fits macOS Unix socket limits. Verification and generated core tests passed without generated changes.
+
+## D087 — Allow one-off clock commands with fresh consent
+
+**Status** Accepted for the private trial. Extends D086. Live deployment and tablet checks are pending.
+
+Parents can ask for TV time or a departure countdown without editing the week. Reuse the clock socket and SQLite journal so connected displays see the same commands. Require fresh consent for live status, start and adjustment. Keep planner-only grants unchanged across refreshes. Confirm replacement or queuing against the original proposal and check the live revision at commit.
+
+Duration timers can be extended within a day of their start. Fixed deadlines stay fixed. Reject conflicts with later scheduled steps and bound schedule checks to a 65-day horizon including the queue to limit NAS work. A refused extension currently offers no shorter duration. Cancelling a one-off advances the queue or resumes the schedule.
+
+- Initially registration returned three tools, the gateway rejected timer calls as unknown, and the adjustment example returned invalid instead of applied.
+- Run scripts/build-core.sh for the Dafny decision rules and generated executable tests. Verification passed. The proofs exclude the socket, consent, time parsing and storage adapters.
+- Run TMPDIR=/tmp go test -race -tags sqlite_fts5 ./... and python3 -m pytest -q tests_install/test_clock*.py tests_install/test_oauth*.py. Focused Go tests passed with a real Unix socket, MCP client and temporary SQLite database. Tests cover replay, permission denial, Hong Kong deadlines, stale changes, conflicts and display snapshots. The 30 installer and OAuth tests passed using simulated installation dependencies.
