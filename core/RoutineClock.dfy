@@ -23,6 +23,54 @@ module RoutineClock {
   const Highest: int := 9223372036854775807
   const Lowest: int := -9223372036854775808
 
+  // Pause keeps the exact duration. Invalid resumes produce no future deadline.
+  function PauseMillis(now: int, deadline: int): nat
+    ensures PauseMillis(now, deadline) == 0 <==> deadline <= now
+    ensures now < deadline ==> now + PauseMillis(now, deadline) == deadline
+  { RemainingMillis(now, deadline) }
+
+  function ResumeDeadline(now: int, remaining: int): int
+    ensures var result := ResumeDeadline(now, remaining);
+      if remaining > 0 && Lowest <= now <= Highest - remaining then
+        now < result <= Highest && PauseMillis(now, result) == remaining
+      else result == now
+  {
+    if remaining <= 0 || now < Lowest || now + remaining > Highest then now
+    else now + remaining
+  }
+
+  const NotDue := 0
+  const Complete := 1
+  const Advance := 2
+
+  function ExpiryAction(now: int, deadline: int, hasQueued: bool): int
+    ensures var action := ExpiryAction(now, deadline, hasQueued);
+      (action == NotDue <==> now < deadline) &&
+      (action == Complete <==> now >= deadline && !hasQueued) &&
+      (action == Advance <==> now >= deadline && hasQueued)
+  { if now < deadline then NotDue else if hasQueued then Advance else Complete }
+
+  const CompletionMillis := 15000
+
+  // Called once when consuming a live expiry, never on subsequent display refreshes.
+  predicate ShouldChime(enabled: bool, quiet: bool, now: int, deadline: int)
+    ensures ShouldChime(enabled, quiet, now, deadline) <==>
+      enabled && !quiet && 0 <= now - deadline < CompletionMillis
+  { enabled && !quiet && deadline <= now < deadline + CompletionMillis }
+
+  const DayMinutes := 1440
+
+  predicate Quiet(minute: int, start: int, stop: int)
+    ensures Quiet(minute, start, stop) <==>
+      0 <= minute < DayMinutes && 0 <= start < DayMinutes && 0 <= stop < DayMinutes &&
+      (if start <= stop then start <= minute < stop else minute >= start || minute < stop)
+  {
+    if !(0 <= minute < DayMinutes && 0 <= start < DayMinutes && 0 <= stop < DayMinutes)
+    then false
+    else if start > stop then minute >= start || minute < stop
+    else start <= minute < stop
+  }
+
   datatype Timer = Timer(activity: int, started: int, ends: int, revision: int, applied: seq<int>)
   datatype Request = Start(target: int, until: int, confirmed: bool) | Extend(extra: int)
   datatype Decision = Decision(state: Timer, status: string, offer: int)

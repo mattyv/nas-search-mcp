@@ -978,3 +978,13 @@ For local timed starts and extensions, the caller supplies the next hard cutoff 
 - `.tools/dafny/dafny verify core/RoutineSchedule.dfy` first rejected four placeholder results and later an incomplete disjointness proof. Eleven obligations now verify, including termination, unique selection independent of input order, isolation, positive segments and non-overlap.
 - In an isolated copy, a deliberately broken replacement predicate passed the old explicit file list with 168 verified. Verifying every module caught the error. `scripts/build-core.sh` now checks all top-level core files and reports 188 verified with zero errors before translation. The executable core suite passed.
 - `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed with real generated Go. The fixtures cover nine countdown and permission examples and 21 timed commands including replay. NAS-only examples cover all seven priorities, nested overrides, gaps, touching endpoints, reversed input order and rejection of invalid schedules.
+
+## D072 — Preserve exact paused time and suppress late chimes
+
+**Status** Accepted for the shared local timer rules. Lifecycle persistence and sound playback require separate Android checks.
+
+Pausing keeps the remaining milliseconds so a partial minute is never rounded up on resume. Nonpositive durations and unrepresentable resume deadlines return the current instant. Expiry completes the timer or advances an authorized queue at the deadline. Only a newly consumed expiry can request a sound. The caller records that transition once. The pure rule permits sound only when enabled, outside quiet hours and within the first 15 seconds after the deadline. This uses the same interval as the completion display to avoid sounding old timers after a restart.
+
+Use minutes of local civil time for quiet hours. The start is inclusive and the end is exclusive. A later start than end spans midnight. Equal endpoints disable the interval. Callers must supply valid local minutes and handle time-zone conversion.
+
+With placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed all five new postconditions. With the implementation it verified 14 obligations without errors. `scripts/build-core.sh` verified 193 obligations in the complete source check, passed the executable tests and regenerated Go. `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed, including the 14 shared lifecycle examples in `TestClockLifecycle`. These cover the last millisecond, both quiet-hour boundaries, overnight quiet, the chime cutoff and integer limits.

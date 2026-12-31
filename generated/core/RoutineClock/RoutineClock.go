@@ -70,6 +70,37 @@ func (_static *CompanionStruct_Default___) CanReplace(running bool, confirmed bo
 func (_static *CompanionStruct_Default___) MayStart(running bool, confirmed bool, expected _dafny.Int, current _dafny.Int) bool {
 	return ((expected).Cmp(current) == 0) && (Companion_Default___.CanReplace(running, confirmed))
 }
+func (_static *CompanionStruct_Default___) PauseMillis(now _dafny.Int, deadline _dafny.Int) _dafny.Int {
+	return Companion_Default___.RemainingMillis(now, deadline)
+}
+func (_static *CompanionStruct_Default___) ResumeDeadline(now _dafny.Int, remaining _dafny.Int) _dafny.Int {
+	if (((remaining).Sign() != 1) || ((now).Cmp(Companion_Default___.Lowest()) < 0)) || (((now).Plus(remaining)).Cmp(Companion_Default___.Highest()) > 0) {
+		return now
+	} else {
+		return (now).Plus(remaining)
+	}
+}
+func (_static *CompanionStruct_Default___) ExpiryAction(now _dafny.Int, deadline _dafny.Int, hasQueued bool) _dafny.Int {
+	if (now).Cmp(deadline) < 0 {
+		return Companion_Default___.NotDue()
+	} else if hasQueued {
+		return Companion_Default___.Advance()
+	} else {
+		return Companion_Default___.Complete()
+	}
+}
+func (_static *CompanionStruct_Default___) ShouldChime(enabled bool, quiet bool, now _dafny.Int, deadline _dafny.Int) bool {
+	return ((enabled) && (!(quiet))) && (((deadline).Cmp(now) <= 0) && ((now).Cmp((deadline).Plus(Companion_Default___.CompletionMillis())) < 0))
+}
+func (_static *CompanionStruct_Default___) Quiet(minute _dafny.Int, start _dafny.Int, stop _dafny.Int) bool {
+	if !(((((minute).Sign() != -1) && ((minute).Cmp(Companion_Default___.DayMinutes()) < 0)) && (((start).Sign() != -1) && ((start).Cmp(Companion_Default___.DayMinutes()) < 0))) && (((stop).Sign() != -1) && ((stop).Cmp(Companion_Default___.DayMinutes()) < 0))) {
+		return false
+	} else if (start).Cmp(stop) > 0 {
+		return ((minute).Cmp(start) >= 0) || ((minute).Cmp(stop) < 0)
+	} else {
+		return ((start).Cmp(minute) <= 0) && ((minute).Cmp(stop) < 0)
+	}
+}
 func (_static *CompanionStruct_Default___) ValidTimer(t Timer) bool {
 	return ((((_dafny.IntOfUint32(((t).Dtor_applied()).Cardinality())).Cmp((t).Dtor_revision()) <= 0) && (((t).Dtor_revision()).Cmp(Companion_Default___.Highest()) <= 0)) && (_dafny.Quantifier(((t).Dtor_applied()).UniqueElements(), true, func(_forall_var_0 _dafny.Int) bool {
 		var _0_id _dafny.Int
@@ -195,11 +226,26 @@ func (_static *CompanionStruct_Default___) Apply(t Timer, now _dafny.Int, comman
 func (_static *CompanionStruct_Default___) MinuteMillis() _dafny.Int {
 	return _dafny.IntOfInt64(60000)
 }
+func (_static *CompanionStruct_Default___) Lowest() _dafny.Int {
+	return _dafny.IntOfInt64(-9223372036854775808)
+}
 func (_static *CompanionStruct_Default___) Highest() _dafny.Int {
 	return _dafny.IntOfInt64(9223372036854775807)
 }
-func (_static *CompanionStruct_Default___) Lowest() _dafny.Int {
-	return _dafny.IntOfInt64(-9223372036854775808)
+func (_static *CompanionStruct_Default___) NotDue() _dafny.Int {
+	return _dafny.Zero
+}
+func (_static *CompanionStruct_Default___) Complete() _dafny.Int {
+	return _dafny.One
+}
+func (_static *CompanionStruct_Default___) Advance() _dafny.Int {
+	return _dafny.IntOfInt64(2)
+}
+func (_static *CompanionStruct_Default___) CompletionMillis() _dafny.Int {
+	return _dafny.IntOfInt64(15000)
+}
+func (_static *CompanionStruct_Default___) DayMinutes() _dafny.Int {
+	return _dafny.IntOfInt64(1440)
 }
 
 // End of class Default__
