@@ -953,3 +953,13 @@ Previously, every replacement refresh token inherited the deadline set seven day
 A client that keeps renewing can stay signed in indefinitely. The callback identifies a registration type and does not prove device identity. A stolen current credential could also sustain access. Keep ten-minute access tokens, single-use rotation, owner revocation and the original expiry on consumed credentials. Replay while a consumed credential is retained revokes the family. Once it expires, reuse fails without revoking newer credentials. The existing grant limit and cleanup still apply. No schema changes are needed.
 
 `TestRegisteredRefreshDeadline` failed for both loopback addresses before the change and passed afterward. It also checks hosted expiry and refusal after inactivity. Dafny proves the deadline rule in `OAuthRefreshExpiry`. Go tests exercise the unverified URL, clock, HTTP and database adapters.
+
+## D070 — Share timer and manual replacement decisions with Android
+
+**Status** Provisional until both builds run on the Tab S6.
+
+Include the RoutineClock module in the core so Go uses the existing generation path. Translate only that module for Android to keep unrelated NAS policies off the tablet. Pin the source and Dafny 4.11.0 runtime in the tablet build. Changes require updating the source digest and running both adapters against the same examples.
+
+Use integer milliseconds and round up only for display. Manual starts require the current revision. A running activity also requires explicit confirmation. The caller supplies running state independently of the deadline so a paused activity can remain protected. This predicate does not apply a command, authenticate a confirmation or make the eventual write atomic.
+
+With zero and always-allow placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed three postconditions. With the rules implemented, four obligations verified with zero errors. `scripts/build-core.sh` passed and `go test -tags sqlite_fts5 ./internal/policy -run TestClockVectors` passed nine shared examples. The Kotlin JVM test passed the same examples. Physical device validation is pending.

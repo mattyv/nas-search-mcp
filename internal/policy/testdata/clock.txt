@@ -1,0 +1,10 @@
+# name nowMs deadlineMs running confirmed expected current remainingMs minutes mayStart
+breakfast 0 900000 false false 1 1 900000 15 true
+departure 0 60001 true false 2 2 60001 2 false
+replace 1 60001 true true 2 2 60000 1 true
+stale 59001 60001 true true 2 3 1000 1 false
+lastTick 60000 60001 true false 3 3 1 1 false
+deadline 60001 60001 false false 3 3 0 0 true
+expired 60002 60001 false false 2 3 0 0 false
+paused 60002 60001 true false 3 3 0 0 false
+wide -9223372036854775808 9223372036854775807 false false 0 0 18446744073709551615 307445734561826 true

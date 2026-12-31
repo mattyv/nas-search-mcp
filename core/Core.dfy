@@ -1,3 +1,5 @@
+include "RoutineClock.dfy"
+
 module Core {
   predicate TermAt(text: string, term: string, start: nat)
     requires start + |term| <= |text|
