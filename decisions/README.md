@@ -1005,3 +1005,11 @@ The snapshot per event trades disk space for simple recovery. Measure growth and
 - `go test -race -count=1 -tags sqlite_fts5 ./internal/policy ./internal/routine ./internal/routineweb ./cmd/routine-clock` passed. Initial stubs failed five storage tests, six HTTP groups and two command integration tests. A missing preview label and an out-of-range duration produced two further failing examples before correction.
 - Scripted HTTP tests cover denied identities, wrong origins, malformed forms and errors. Temporary SQLite tests use the real generated rules, concurrent writers, forced insert failure, restart and late expiry. The HTTP integration exercises both parents with simulated proxy headers. The browser preview confirmed that queueing breakfast preserves the running dressing timer.
 - The six build-pin tests passed. The storage and web packages have had no live proxy, tablet or NAS deployment test.
+
+## D074 — Give displays a read-only view of one routine
+
+**Status** Accepted for local integration. Per-device enrollment and revocation remain pending.
+
+GET /v1/display returns the revision, server time, current name and deadline, and next name. Exclude parent identities, device IDs, receipts and later activities. Keep device reads separate from parent authorization. The disposable demo uses a public test value. The private service disables the route unless an operator supplies a separate credential. The preview supports one shared display credential, so replacing it affects every reader.
+
+The endpoint uses the same transactional snapshot and generated expiry rules as the parent page. No new scheduling rules were required. Four test groups failed against the missing endpoint and placeholder. Then `go test -race -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock ./internal/routineweb ./internal/routine` passed with temporary SQLite storage, exact JSON, queued expiry, invalid and duplicate credentials, rejected writes and simulated HTTP identities. This does not validate a live proxy.

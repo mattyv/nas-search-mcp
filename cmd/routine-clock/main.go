@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mattyv/nas-search-mcp/internal/routine"
+	"github.com/mattyv/nas-search-mcp/internal/routinedisplay"
 	"github.com/mattyv/nas-search-mcp/internal/routineweb"
 )
 
@@ -75,9 +76,13 @@ func configure(demo bool, host string) (http.Handler, func(), error) {
 	for i := range parents {
 		parents[i] = strings.TrimSpace(parents[i])
 	}
-	return parentHandler(path, os.Getenv("ROUTINE_ORIGIN"), parents, time.Now)
+	token := os.Getenv("ROUTINE_DISPLAY_TOKEN")
+	if token != "" && len(token) < 32 {
+		return nil, nil, errors.New("ROUTINE_DISPLAY_TOKEN must contain at least 32 bytes")
+	}
+	return parentHandler(path, os.Getenv("ROUTINE_ORIGIN"), parents, time.Now, token)
 }
-func parentHandler(path, origin string, parents []string, now func() time.Time) (http.Handler, func(), error) {
+func parentHandler(path, origin string, parents []string, now func() time.Time, token string) (http.Handler, func(), error) {
 	store, err := routine.Open(path, now)
 	if err != nil {
 		return nil, nil, err
@@ -87,7 +92,19 @@ func parentHandler(path, origin string, parents []string, now func() time.Time) 
 		store.Close()
 		return nil, nil, err
 	}
-	return h, func() { store.Close() }, nil
+	display := routinedisplay.New(store, token)
+	routes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == routinedisplay.Path:
+			display.ServeHTTP(w, r)
+		case len(r.Header.Values("Authorization")) != 0:
+			// A display credential never grants the demo's simulated parent identity.
+			http.Error(w, "Parent access required.", http.StatusForbidden)
+		default:
+			h.ServeHTTP(w, r)
+		}
+	})
+	return routes, func() { store.Close() }, nil
 }
 
 // The preview simulates the trusted proxy. Neither a caller-provided identity
@@ -99,7 +116,7 @@ func demoHandler(host string) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h, closeStore, err := parentHandler(filepath.Join(dir, "demo.db"), origin, []string{actor}, time.Now)
+	h, closeStore, err := parentHandler(filepath.Join(dir, "demo.db"), origin, []string{actor}, time.Now, "local-preview-only")
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, nil, err

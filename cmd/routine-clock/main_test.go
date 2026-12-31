@@ -62,7 +62,7 @@ func TestParentRoundTrip(t *testing.T) {
 	parents := []string{"first@example.net", "second@example.net"}
 	db := filepath.Join(t.TempDir(), "routine.sqlite")
 	open := func() (http.Handler, func()) {
-		h, close, err := parentHandler(db, origin, parents, func() time.Time { return now })
+		h, close, err := parentHandler(db, origin, parents, func() time.Time { return now }, "")
 		if err != nil {
 			t.Fatal(err)
 		}

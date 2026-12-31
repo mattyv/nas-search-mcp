@@ -16,3 +16,9 @@ The non-demo process listens on 127.0.0.1 port 8085. It expects a dedicated abso
 Only run it on a trusted host behind a private Tailscale Serve proxy that supplies the authenticated identity and strips caller-supplied identity headers. A local caller with access to the listener can impersonate a parent. Keep it off the LAN and public internet. Keep the clock on a separate origin from the memory editor. No deployment configuration is included in this preview.
 
 See D073 in [the decision log](../decisions/README.md) for the verification boundary and remaining release checks.
+
+## Read-only display preview
+
+The Android debug preview reads `GET /v1/display` through an emulator loopback connection. The disposable demo accepts the public test header `Authorization: Bearer local-preview-only`. That value cannot authorize parent operations.
+
+Outside the demo the route is disabled by default. A separate random `ROUTINE_DISPLAY_TOKEN` of at least 32 bytes enables it for private HTTPS use behind the trusted proxy. Keep credentials out of URLs, logs and source control. This initial read-only interface does not yet support individual device revocation or offline edits.
