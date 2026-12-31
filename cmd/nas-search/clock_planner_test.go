@@ -33,8 +33,8 @@ func TestClockPlannerRegistration(t *testing.T) {
 			}
 			continue
 		}
-		if len(list.Tools) != 3 {
-			t.Fatalf("expected three planner tools, got %d", len(list.Tools))
+		if len(list.Tools) != 6 {
+			t.Fatalf("expected six clock tools, got %d", len(list.Tools))
 		}
 		result, err := client.CallTool(ctx, &mcp.CallToolParams{Name: "routine_week", Arguments: struct{}{}})
 		if err != nil || !result.IsError {

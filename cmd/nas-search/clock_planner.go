@@ -10,5 +10,6 @@ import (
 func addClockPlanner(server *mcp.Server, socket string) {
 	if socket != "" {
 		routinemcp.RegisterRemotePlanner(server, socket, oauth.ClockPlannerAllowed)
+		routinemcp.RegisterRemoteTimers(server, socket, oauth.ClockTimersAllowed)
 	}
 }

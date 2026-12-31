@@ -27,7 +27,7 @@ Outside the demo the route is disabled by default. A separate random `ROUTINE_DI
 
 The private service enables offline and command routes only when a dedicated device file is configured. Use the [private container instructions](clock-container.md) for the file format and permissions. A direct process can use an absolute path in `ROUTINE_TABLETS_FILE` and override the loopback port with `ROUTINE_PORT`. The default is 8085. Port zero chooses a temporary port for integration tests.
 
-The tablet uses a different line from the server file. Give the parent the private HTTPS origin, read token and command token separated by single spaces. Keep this line out of messages, URLs and logs. In the idle clock's PIN-protected settings choose **Link to NAS**. The tablet checks both credentials against the same database and device before saving. Each read token permits display and seven-day reads. Each command token permits parent review and fixed-deadline timer commands. Neither grants parent web access. Only the demo exposes MCP.
+The tablet uses a different line from the server file. Give the parent the private HTTPS origin, read token and command token separated by single spaces. Keep this line out of messages, URLs and logs. In the idle clock's PIN-protected settings choose **Link to NAS**. The tablet checks both credentials against the same database and device before saving. Each read token permits display and seven-day reads. Each command token permits parent review and fixed-deadline timer commands. Neither grants parent web access. The live clock accepts MCP calls through the authorized NAS connector.
 
 Remove the device row and restart the private service to revoke access. Remove the file setting entirely when disabling the last device. Revocation stops new requests. Offline copies can keep running until expiry. Disconnect in the tablet parent panel to remove its saved link and cached week.
 
@@ -49,19 +49,25 @@ Refresh is manual. Both links and PDF digests must match the reviewed versions. 
 
 The demo database disappears when the process stops. The debug display receives resolved steps while connected. It can continue through the cached week without calculating recurrence locally.
 
-## Live planner through the NAS connector
+## Live planner and timers through the NAS connector
 
-After upgrading an enrolled NAS, reconnect your NAS connector and review the family clock permission. An existing sign-in cannot read or edit plans. The OAuth connector offers three tools. The private file token and the tablet credentials do not grant connector access.
+After upgrading an enrolled NAS, reconnect your NAS connector and review the family clock permission. Existing planner grants retain schedule access. Live timers require a new sign-in that explicitly includes timer access. The OAuth connector offers six tools. The private file token and the tablet credentials do not grant connector access.
 
 1. Read `routine_week` for saved templates, rules and the current revision.
 2. Use `routine_template` to save ordered steps. Reusing a name changes all its schedules. Read the week again to get the new revision.
 3. Use `routine_schedule` with index -1 for a new rule. For example, mask 127 and end_minute 1200 finish every day at 8 pm Hong Kong time. Read the week again to confirm the result. Review a stale or conflicting change before trying again.
 
+4. Read `routine_state` for the current timer, remaining minutes, queue and live revision. Use this revision for timer commands.
+5. Use `routine_timer` with a unique ID, choice `start` and a name. For TV time supply `minutes` such as 20. For Leave home supply `finish_hk` such as `2027-01-04 08:15`. If another activity is running, ask the parent whether to keep it, replace it or queue the request. To keep it, stop. Otherwise return the confirmation with the same request and the chosen action.
+6. Use `routine_adjust` with a fresh ID and action `extend` plus whole minutes, or `cancel` without minutes. Extensions apply only to duration timers. Cancellation advances the queue or resumes the schedule. Neither changes weekly rules.
+
+After a stale revision or overlap, read the state and review the change with the parent. An extension that would displace a future routine is refused in full. Retry a lost response with the original command ID and unchanged input.
+
 The installer binds only the dedicated planner socket directory into the search container. It adds no network listener. There is no need to paste the tablet pairing line into a chat.
 
 ## Local MCP preview
 
-The disposable demo can share its temporary SQLite database with a local MCP client. Timer controls and calendar imports through MCP remain limited to this demo.
+The disposable demo can share its temporary SQLite database with a local MCP client. Calendar imports through MCP remain limited to this demo.
 
 Generate a fresh random credential of at least 32 bytes in a local secret manager. Supply it to the demo process as `ROUTINE_DEMO_MCP_TOKEN`. Start the demo as above and point a local Streamable HTTP client to `/mcp` on its printed loopback origin. Configure the client to send the same secret as a bearer token. Keep it out of URLs and logs. Without a suitable token the route stays disabled. Browser origins are rejected. This setup does not make the service reachable from a hosted assistant.
 

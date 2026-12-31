@@ -1,4 +1,4 @@
-// Package routinemcp serves only the disposable loopback clock preview.
+// Package routinemcp adapts the clock store for the local demo and consented NAS clients.
 package routinemcp
 
 import (
@@ -60,7 +60,8 @@ type timerInput struct {
 	ID           string `json:"id" jsonschema:"Unique command ID. Reuse only for confirmation or an identical retry."`
 	Revision     int64  `json:"revision" jsonschema:"Live revision from routine_state."`
 	Name         string `json:"name" jsonschema:"Activity name up to 48 characters."`
-	Minutes      int64  `json:"minutes,omitempty" jsonschema:"Duration from 1 to 1440 minutes. Supply either minutes or deadline_ms."`
+	Minutes      int64  `json:"minutes,omitempty" jsonschema:"Duration from 1 to 1440 minutes. Supply exactly one of minutes, deadline_ms or finish_hk."`
+	FinishHK     string `json:"finish_hk,omitempty" jsonschema:"Fixed Hong Kong finish time YYYY-MM-DD HH:MM, 24-hour clock. Use for a departure instead of minutes or deadline_ms."`
 	Deadline     int64  `json:"deadline_ms,omitempty" jsonschema:"Absolute future Unix timestamp in milliseconds instead of minutes."`
 	Choice       string `json:"choice" jsonschema:"Always start with start. Only after the parent chooses, send replace or queue."`
 	Confirmation string `json:"confirmation,omitempty" jsonschema:"Use the confirmation returned by a conflict, keeping the same ID, revision and plan."`
@@ -75,14 +76,20 @@ type timerReply struct {
 }
 
 type timers struct {
+	actor string
 	store *routine.Store
 	key   []byte
 }
 
 func registerTimers(server *mcp.Server, store *routine.Store) {
-	t := timers{store: store, key: []byte(rand.Text())}
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_state", Description: "Read the live revision, activity, initiator, remaining minutes and queue. Times are Unix milliseconds.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, t.read)
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_timer", Description: "Request a timer with start. On conflict show the current activity, initiator, start, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep needs no call. Never retry stale changes without fresh review."}, t.write)
+	t := timers{store: store, key: []byte(rand.Text()), actor: actor}
+	registerTimerCore(server, t.read, t.write)
+}
+
+func registerTimerCore(server *mcp.Server, read mcp.ToolHandlerFor[struct{}, timerReply], start mcp.ToolHandlerFor[timerInput, timerReply]) {
+	local, mutating := false, true
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_state", Description: "Read the live clock revision, current activity, initiator, remaining minutes and queue before any one-off change. Times are Unix milliseconds.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &local}}, read)
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_timer", Description: "Start a one-off timer such as TV time for minutes or Leave home with finish_hk. Read routine_state first. Always use start first. On conflict show the existing activity, initiator, start, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep needs no call. On stale or overlap stop and review. Reuse an ID only for identical retries or a confirmed choice.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &mutating, OpenWorldHint: &local}}, start)
 }
 
 func (t timers) read(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, timerReply, error) {
@@ -92,6 +99,7 @@ func (t timers) read(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*
 
 func (t timers) write(ctx context.Context, _ *mcp.CallToolRequest, in timerInput) (*mcp.CallToolResult, timerReply, error) {
 	cmd, ok := in.command()
+	cmd.Actor = t.actor
 	if !ok {
 		return nil, timerReply{Status: "invalid"}, nil
 	}
@@ -118,6 +126,14 @@ func reply(r routine.Result, err error) (*mcp.CallToolResult, timerReply, error)
 }
 
 func (in timerInput) command() (routine.Command, bool) {
+	if in.FinishHK != "" {
+		const layout = "2006-01-02 15:04"
+		finish, err := time.ParseInLocation(layout, in.FinishHK, time.FixedZone("HKT", 8*60*60))
+		if err != nil || finish.Format(layout) != in.FinishHK || in.Deadline != 0 {
+			return routine.Command{}, false
+		}
+		in.Deadline = finish.UnixMilli()
+	}
 	plan := routine.Plan{Name: in.Name, Deadline: in.Deadline}
 	if in.Minutes != 0 {
 		if !policy.RoutineMinutes(in.Minutes) || in.Deadline != 0 {
@@ -127,10 +143,10 @@ func (in timerInput) command() (routine.Command, bool) {
 	} else if in.Deadline <= 0 {
 		return routine.Command{}, false
 	}
-	return routine.Command{ID: in.ID, Device: "clock-mcp", Actor: actor, Expected: in.Revision, Choice: in.Choice, Plan: plan}, true
+	return routine.Command{ID: in.ID, Device: "clock-mcp", Expected: in.Revision, Choice: in.Choice, Plan: plan}, true
 }
 
-// Only the decision may change after the initial conflict. A fresh demo
+// Only the decision may change after the initial conflict. Each clock process
 // generates its own signing key. The journal rechecks the revision on commit.
 func (t timers) ticket(cmd routine.Command) string {
 	cmd.Choice = "start"
