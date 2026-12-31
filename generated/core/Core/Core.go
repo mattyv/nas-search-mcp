@@ -967,6 +967,45 @@ func (_static *CompanionStruct_Default___) HunchExampleAction(action _dafny.Sequ
 func (_static *CompanionStruct_Default___) HunchSelfTest(name _dafny.Sequence, vc _dafny.Int, vr _dafny.Int, cc _dafny.Int, cr _dafny.Int, vb _dafny.Int, cb _dafny.Int) bool {
 	return ((((((_dafny.Companion_Sequence_.Equal(name, _dafny.UnicodeSeqOfUtf8Bytes("Vendor probe fails"))) && ((vc).Cmp(_dafny.IntOfInt64(6740)) == 0)) && ((vr).Cmp(_dafny.IntOfInt64(4225)) == 0)) && ((cc).Cmp(_dafny.IntOfInt64(-1000)) == 0)) && ((cr).Cmp(_dafny.IntOfInt64(-1000)) == 0)) && ((cb).Cmp(_dafny.IntOfInt64(780)) == 0)) && ((vb).Cmp(_dafny.IntOfInt64(346)) == 0)
 }
+func (_static *CompanionStruct_Default___) ValidRoutineWrite(expected _dafny.Int, current _dafny.Int, choice _dafny.Sequence) bool {
+	return (((expected).Sign() != -1) && (((current).Sign() != -1) && ((current).Cmp(_dafny.IntOfInt64(9223372036854775807)) < 0))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("start"), _dafny.UnicodeSeqOfUtf8Bytes("replace"), _dafny.UnicodeSeqOfUtf8Bytes("queue"))).Contains(choice))
+}
+func (_static *CompanionStruct_Default___) RoutineWrite(expected _dafny.Int, current _dafny.Int, running bool, choice _dafny.Sequence, replay bool, identical bool) _dafny.Sequence {
+	if replay {
+		if identical {
+			return _dafny.UnicodeSeqOfUtf8Bytes("replay")
+		} else {
+			return _dafny.UnicodeSeqOfUtf8Bytes("reused")
+		}
+	} else if !(Companion_Default___.ValidRoutineWrite(expected, current, choice)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("invalid")
+	} else if (expected).Cmp(current) != 0 {
+		return _dafny.UnicodeSeqOfUtf8Bytes("stale")
+	} else if (running) && (_dafny.Companion_Sequence_.Equal(choice, _dafny.UnicodeSeqOfUtf8Bytes("start"))) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("conflict")
+	} else if (!(running)) && (!_dafny.Companion_Sequence_.Equal(choice, _dafny.UnicodeSeqOfUtf8Bytes("start"))) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("invalid")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("applied")
+	}
+}
+func (_static *CompanionStruct_Default___) RoutineEnd(start _dafny.Int, duration _dafny.Int, deadline _dafny.Int) _dafny.Int {
+	if (start).Sign() == -1 {
+		return _dafny.Zero
+	} else if ((deadline).Sign() == 0) && (((duration).Sign() == 1) && ((duration).Cmp((_dafny.IntOfInt64(9223372036854775807)).Minus(start)) <= 0)) {
+		return (start).Plus(duration)
+	} else if ((duration).Sign() == 0) && (((start).Cmp(deadline) < 0) && ((deadline).Cmp(_dafny.IntOfInt64(9223372036854775807)) <= 0)) {
+		return deadline
+	} else {
+		return _dafny.Zero
+	}
+}
+func (_static *CompanionStruct_Default___) RoutineMinutes(minutes _dafny.Int) bool {
+	return ((minutes).Sign() == 1) && ((minutes).Cmp(_dafny.IntOfInt64(1441)) < 0)
+}
+func (_static *CompanionStruct_Default___) RoutineQueueFits(count _dafny.Int) bool {
+	return ((count).Sign() != -1) && ((count).Cmp(_dafny.IntOfInt64(65)) < 0)
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }

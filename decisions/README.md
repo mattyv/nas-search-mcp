@@ -988,3 +988,20 @@ Pausing keeps the remaining milliseconds so a partial minute is never rounded up
 Use minutes of local civil time for quiet hours. The start is inclusive and the end is exclusive. A later start than end spans midnight. Equal endpoints disable the interval. Callers must supply valid local minutes and handle time-zone conversion.
 
 With placeholders, `.tools/dafny/dafny verify core/RoutineClock.dfy` failed all five new postconditions. With the implementation it verified 14 obligations without errors. `scripts/build-core.sh` verified 193 obligations in the complete source check, passed the executable tests and regenerated Go. `go test -count=1 -race -tags sqlite_fts5 ./internal/policy` passed, including the 14 shared lifecycle examples in `TestClockLifecycle`. These cover the last millisecond, both quiet-hour boundaries, overnight quiet, the chime cutoff and integer limits.
+
+## D073 — Keep family clock controls separate from private memory
+
+**Status** Accepted for local testing. Deployment and tablet sync remain unvalidated.
+
+Two parents need equal control over a shared routine. The memory editor allows one owner and caches pages for offline reading. Reuse its server-rendered form pattern and private proxy identity check on a dedicated origin. Keep memory routes, credentials, service worker and storage separate. Only a trusted proxy can supply a parent identity. The disposable Mac demo simulates a parent and uses a fresh database. It has no NAS connection.
+
+Each accepted change appends a complete snapshot and command receipt to one SQLite table. An immediate transaction serializes the revision check and write across processes. A successful retry returns the original applied revision and the latest snapshot. Reusing an ID with a changed payload fails. Rejected requests do not reserve IDs. Each expiry consumes one revision. Reads and writes catch up elapsed steps at their scheduled boundaries. There is no background notifier. A queue holds up to 64 steps. Fixed deadlines need a positive interval after the preceding activity. A replacement that would invalidate the queue fails without changing the routine.
+
+The snapshot per event trades disk space for simple recovery. Measure growth and decide on retention and receipt preservation before deployment. The current web channel uses a shared device label per parent. Enrolled tablets will need separate device credentials. Do not configure this process to use a memory or index database.
+
+**Evidence**
+
+- Placeholder Dafny functions failed the three command checks and two interval checks. Accepting every duration and queue length then failed two additional postconditions. `scripts/build-core.sh` verified 197 obligations, ran the core executable tests and regenerated Go. Proofs cover command eligibility, replay classification, valid intervals and bounds. They do not cover SQLite, HTTP, identity forwarding or the queue traversal.
+- `go test -race -count=1 -tags sqlite_fts5 ./internal/policy ./internal/routine ./internal/routineweb ./cmd/routine-clock` passed. Initial stubs failed five storage tests, six HTTP groups and two command integration tests. A missing preview label and an out-of-range duration produced two further failing examples before correction.
+- Scripted HTTP tests cover denied identities, wrong origins, malformed forms and errors. Temporary SQLite tests use the real generated rules, concurrent writers, forced insert failure, restart and late expiry. The HTTP integration exercises both parents with simulated proxy headers. The browser preview confirmed that queueing breakfast preserves the running dressing timer.
+- The six build-pin tests passed. The storage and web packages have had no live proxy, tablet or NAS deployment test.

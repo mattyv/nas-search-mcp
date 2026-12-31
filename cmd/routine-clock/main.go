@@ -1,0 +1,117 @@
+// Command routine-clock serves the private clock on loopback behind Tailscale
+// Serve. The separate -demo mode can only access a fresh temporary database.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/mattyv/nas-search-mcp/internal/routine"
+	"github.com/mattyv/nas-search-mcp/internal/routineweb"
+)
+
+func main() {
+	demo := flag.Bool("demo", false, "use disposable data and a simulated parent on this computer")
+	flag.Parse()
+	if err := run(*demo); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(demo bool) error {
+	address := "127.0.0.1:8085"
+	if demo {
+		address = "127.0.0.1:0"
+	}
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	host := listener.Addr().String()
+	handler, cleanup, err := configure(demo, host)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	if demo {
+		fmt.Printf("Temporary Routine Clock preview http://%s/\n", host)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		timeout, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return server.Shutdown(timeout)
+	}
+}
+
+func configure(demo bool, host string) (http.Handler, func(), error) {
+	if demo {
+		return demoHandler(host)
+	}
+	path := os.Getenv("ROUTINE_DB")
+	if !filepath.IsAbs(path) {
+		return nil, nil, errors.New("set ROUTINE_DB to a dedicated absolute SQLite file path")
+	}
+	parents := strings.Split(os.Getenv("ROUTINE_PARENTS"), ",")
+	for i := range parents {
+		parents[i] = strings.TrimSpace(parents[i])
+	}
+	return parentHandler(path, os.Getenv("ROUTINE_ORIGIN"), parents, time.Now)
+}
+func parentHandler(path, origin string, parents []string, now func() time.Time) (http.Handler, func(), error) {
+	store, err := routine.Open(path, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	h, err := routineweb.New(store, origin, parents)
+	if err != nil {
+		store.Close()
+		return nil, nil, err
+	}
+	return h, func() { store.Close() }, nil
+}
+
+// The preview simulates the trusted proxy. Neither a caller-provided identity
+// nor any persistent database configuration can enter this path.
+func demoHandler(host string) (http.Handler, func(), error) {
+	const origin = routineweb.PreviewOrigin
+	const actor = "preview@example.invalid"
+	dir, err := os.MkdirTemp("", "routine-preview-")
+	if err != nil {
+		return nil, nil, err
+	}
+	h, closeStore, err := parentHandler(filepath.Join(dir, "demo.db"), origin, []string{actor}, time.Now)
+	if err != nil {
+		os.RemoveAll(dir)
+		return nil, nil, err
+	}
+	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host || (r.Method == http.MethodPost && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != "http://"+host)) {
+			http.Error(w, "Local preview only", http.StatusForbidden)
+			return
+		}
+		r.Header.Set("Tailscale-User-Login", actor)
+		r.Header.Set("Origin", origin)
+		h.ServeHTTP(w, r)
+	})
+	return local, func() { closeStore(); os.RemoveAll(dir) }, nil
+}

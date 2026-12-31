@@ -1401,4 +1401,62 @@ module Core {
   predicate HunchSelfTest(name:string, vc:int, vr:int, cc:int, cr:int, vb:int, cb:int)
     ensures HunchSelfTest(name,vc,vr,cc,cr,vb,cb) ==> cb > vb && cr < 0 && vr > 0
   { name == "Vendor probe fails" && vc == 6740 && vr == 4225 && cc == -1000 && cr == -1000 && cb == 780 && vb == 346 }
+
+  // A receipt is scoped by actor, device and command ID in the journal.
+  // Same-payload retries must recover the original result even at a later revision.
+  predicate ValidRoutineWrite(expected: int, current: int, choice: string) {
+    0 <= expected && 0 <= current < 9223372036854775807 &&
+      choice in {"start", "replace", "queue"}
+  }
+
+  function RoutineWrite(expected: int, current: int, running: bool, choice: string,
+                        replay: bool, identical: bool): (status: string)
+    ensures status == "replay" <==> replay && identical
+    ensures status == "reused" <==> replay && !identical
+    ensures status == "invalid" <==>
+      !replay &&
+      (!ValidRoutineWrite(expected, current, choice) ||
+       (expected == current && !running && choice != "start"))
+    ensures status == "stale" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected != current
+    ensures status == "conflict" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected == current && running && choice == "start"
+    ensures status == "applied" <==>
+      !replay && ValidRoutineWrite(expected, current, choice) &&
+      expected == current && (if running then choice in {"replace", "queue"} else choice == "start")
+    ensures status == "applied" ==> 0 < current + 1 <= 9223372036854775807
+  {
+    if replay then (if identical then "replay" else "reused")
+    else if !ValidRoutineWrite(expected, current, choice) then "invalid"
+    else if expected != current then "stale"
+    else if running && choice == "start" then "conflict"
+    else if !running && choice != "start" then "invalid"
+    else "applied"
+  }
+
+  function RoutineEnd(start: int, duration: int, deadline: int): (end: int)
+    ensures 0 <= end <= 9223372036854775807
+    ensures end > 0 ==> start >= 0 && end > start
+    ensures start >= 0 && deadline == 0 && 0 < duration <= 9223372036854775807 - start
+      ==> end == start + duration
+    ensures start >= 0 && duration == 0 && start < deadline <= 9223372036854775807
+      ==> end == deadline
+    ensures end > 0 ==> ((deadline == 0 && duration > 0 && end == start + duration) ||
+                          (duration == 0 && deadline > 0 && end == deadline))
+  {
+    if start < 0 then 0
+    else if deadline == 0 && 0 < duration <= 9223372036854775807 - start then start + duration
+    else if duration == 0 && start < deadline <= 9223372036854775807 then deadline
+    else 0
+  }
+
+  predicate RoutineMinutes(minutes: int)
+    ensures RoutineMinutes(minutes) <==> 1 <= minutes <= 1440
+  { 0 < minutes && minutes < 1441 }
+
+  predicate RoutineQueueFits(count: int)
+    ensures RoutineQueueFits(count) <==> 0 <= count <= 64
+  { 0 <= count && count < 65 }
 }
