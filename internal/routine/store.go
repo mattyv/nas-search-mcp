@@ -23,6 +23,7 @@ import (
 type Store struct {
 	lastCalendarCheck atomic.Pointer[string]
 	calendarSource    CalendarSource
+	calendarConnected func() bool
 	demoCalendar      bool
 	fetchSchool       func(context.Context) (map[string]string, error)
 	fetchHolidays     func(context.Context) (map[string]string, error)

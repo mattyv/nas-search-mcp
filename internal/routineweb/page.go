@@ -32,11 +32,16 @@ type server struct {
 	service  Service
 	plans    plannerService
 	calendar CalendarService
+	google   GoogleLink
 	origin   string
 	parents  []string
 }
 
 func New(service Service, origin string, parents []string) (http.Handler, error) {
+	return NewWithGoogle(service, origin, parents, nil)
+}
+
+func NewWithGoogle(service Service, origin string, parents []string, google GoogleLink) (http.Handler, error) {
 	if service == nil || !validOrigin(origin) || len(parents) == 0 {
 		return nil, errors.New("routineweb requires a clock service, HTTPS origin and parent logins")
 	}
@@ -47,7 +52,7 @@ func New(service Service, origin string, parents []string) (http.Handler, error)
 	}
 	plans, _ := service.(plannerService)
 	calendar, _ := service.(CalendarService)
-	return &server{service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
+	return &server{google: google, service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +64,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	actor := s.parent(r)
 	if actor == "" {
 		http.Error(w, "Parent access required.", 403)
+		return
+	}
+	if r.URL.Path == "/calendar/google" && s.google != nil {
+		s.googleConnection(w, r)
 		return
 	}
 	planning := r.URL.Path == plannerPath && s.plans != nil

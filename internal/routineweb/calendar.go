@@ -26,6 +26,7 @@ type CalendarService interface {
 type calendarPage struct {
 	routine.Calendar
 	SourceDown bool
+	Managed    bool
 	Status     int
 	Notice     string
 }
@@ -41,7 +42,7 @@ func (p calendarPage) HasFollowed() bool {
 
 func (s *server) showCalendar(w http.ResponseWriter, r *http.Request, status int, notice string) {
 	data, err := s.calendar.Calendar(r.Context())
-	renderPage(w, status, calendarScreen, calendarPage{Calendar: data, Status: status, SourceDown: err != nil, Notice: notice})
+	renderPage(w, status, calendarScreen, calendarPage{Managed: s.google != nil, Calendar: data, Status: status, SourceDown: err != nil, Notice: notice})
 }
 
 func (s *server) editCalendar(w http.ResponseWriter, r *http.Request, actor string) {

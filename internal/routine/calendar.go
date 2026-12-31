@@ -14,7 +14,18 @@ type CalendarSource func(context.Context, time.Time, time.Time) ([]CalendarEvent
 // its fictional source, even when credentials exist in the process environment.
 func (s *Store) SetCalendar(source CalendarSource, demo bool) {
 	s.calendarSource = source
+	s.calendarConnected = nil
 	s.demoCalendar = demo
+}
+
+// The source remains stable while parents connect or disconnect credentials.
+func (s *Store) SetManagedCalendar(source CalendarSource, connected func() bool) {
+	s.SetCalendar(source, false)
+	s.calendarConnected = connected
+}
+
+func (s *Store) calendarEnabled() bool {
+	return s.calendarSource != nil && (s.calendarConnected == nil || s.calendarConnected())
 }
 
 func (s *Store) Calendar(ctx context.Context) (Calendar, error) {
@@ -22,7 +33,7 @@ func (s *Store) Calendar(ctx context.Context) (Calendar, error) {
 	if err != nil {
 		return Calendar{}, err
 	}
-	page := Calendar{Revision: p.Revision, Demo: s.demoCalendar, Enabled: s.calendarSource != nil, Saved: p.Imports}
+	page := Calendar{Revision: p.Revision, Demo: s.demoCalendar, Enabled: s.calendarEnabled(), Saved: p.Imports}
 	if check := s.lastCalendarCheck.Load(); check != nil {
 		page.LastCheck = *check
 	}
@@ -52,7 +63,7 @@ func (s *Store) candidates(ctx context.Context) ([]CalendarEvent, error) {
 // Re-read the event outside the writer lock. Never trust a submitted event
 // title, calendar type or interval. The journal only needs the display label.
 func (s *Store) selection(ctx context.Context, input CalendarEvent) (CalendarEvent, string) {
-	if s.calendarSource == nil {
+	if !s.calendarEnabled() {
 		return CalendarEvent{}, "unavailable"
 	}
 	entries, err := s.candidates(ctx)

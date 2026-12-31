@@ -93,8 +93,8 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	if err != nil {
 		return nil, nil, err
 	}
-	configureCalendar(store, false, googleevents.List)
-	h, err := parentRoutes(store, origin, parents, token)
+	connection := privateCalendar(store, path, now)
+	h, err := parentRoutes(store, origin, parents, token, connection)
 	if err == nil {
 		h, err = withTablets(store, h, token, os.Getenv("ROUTINE_TABLETS_FILE"))
 	}
@@ -114,8 +114,8 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	return h, func() { stopPlanner(); stopCalendar() }, nil
 }
 
-func parentRoutes(store *routine.Store, origin string, parents []string, token string) (http.Handler, error) {
-	h, err := routineweb.New(store, origin, parents)
+func parentRoutes(store *routine.Store, origin string, parents []string, token string, connection routineweb.GoogleLink) (http.Handler, error) {
+	h, err := routineweb.NewWithGoogle(store, origin, parents, connection)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func demoHandler(host string) (http.Handler, func(), error) {
 	}
 	cleanup := func() { store.Close(); os.RemoveAll(dir) }
 	configureCalendar(store, true, googleevents.List)
-	h, err := parentRoutes(store, origin, []string{actor}, displayToken)
+	h, err := parentRoutes(store, origin, []string{actor}, displayToken, nil)
 	if err != nil {
 		cleanup()
 		return nil, nil, err

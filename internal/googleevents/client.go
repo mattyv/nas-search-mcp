@@ -41,9 +41,10 @@ const (
 )
 
 var (
-	errRequest = errors.New("invalid calendar request")
-	errFetch   = errors.New("calendar request failed")
-	errPage    = errors.New("invalid or incomplete calendar response")
+	ErrUnauthorized = errors.New("calendar token expired")
+	errRequest      = errors.New("invalid calendar request")
+	errFetch        = errors.New("calendar request failed")
+	errPage         = errors.New("invalid or incomplete calendar response")
 )
 
 func list(ctx context.Context, token, calendar string, from, until time.Time, transport http.RoundTripper) ([]Event, error) {
@@ -132,6 +133,9 @@ func fetch(ctx context.Context, client *http.Client, token, calendar string, que
 		return eventPage{}, errFetch
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return eventPage{}, ErrUnauthorized
+	}
 	if resp.StatusCode != http.StatusOK {
 		return eventPage{}, errFetch
 	}
