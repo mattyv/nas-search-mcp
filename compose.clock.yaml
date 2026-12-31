@@ -1,0 +1,35 @@
+services:
+  routine-clock:
+    build:
+      context: .
+      dockerfile: Dockerfile.clock
+    restart: unless-stopped
+    stop_grace_period: 15s
+    # The binary binds 127.0.0.1 on the NAS for its trusted private proxy.
+    network_mode: host
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    pids_limit: 64
+    environment:
+      ROUTINE_PORT: "8085"
+      ROUTINE_DB: /clock/routine.sqlite3
+      ROUTINE_TABLETS_FILE: /run/clock/tablets
+      ROUTINE_ORIGIN: "${ROUTINE_ORIGIN:?Set the private HTTPS origin}"
+      ROUTINE_PARENTS: "${ROUTINE_PARENTS:?Set the allowed parent logins}"
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: "1"
+    volumes:
+      - type: bind
+        source: "${ROUTINE_DATA_DIR:?Set the private clock data directory}"
+        target: /clock
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${ROUTINE_TABLETS_FILE:?Set the private enrollment file path}"
+        target: /run/clock/tablets
+        read_only: true
+        bind:
+          create_host_path: false

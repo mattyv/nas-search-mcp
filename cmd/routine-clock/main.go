@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -34,9 +35,9 @@ func main() {
 }
 
 func run(demo bool) error {
-	address := "127.0.0.1:8085"
-	if demo {
-		address = "127.0.0.1:0"
+	address, err := loopbackAddress(demo, os.Getenv("ROUTINE_PORT"))
+	if err != nil {
+		return err
 	}
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
@@ -51,6 +52,8 @@ func run(demo bool) error {
 	defer cleanup()
 	if demo {
 		fmt.Printf("Temporary Routine Clock preview http://%s/\n", host)
+	} else {
+		fmt.Printf("Private Routine Clock listening on %s\n", host)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -92,6 +95,9 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	}
 	configureCalendar(store, false, googleevents.List)
 	h, err := parentRoutes(store, origin, parents, token)
+	if err == nil {
+		h, err = withTablets(store, h, token, os.Getenv("ROUTINE_TABLETS_FILE"))
+	}
 	if err != nil {
 		store.Close()
 		return nil, nil, err
@@ -142,7 +148,7 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	tablet := routinecommand.New(store)
-	offline := routinedisplay.OfflineDemo(store, displayToken, tablet.Instance())
+	offline := routinedisplay.Offline(store, displayToken, tablet.Instance())
 	assistant := routinemcp.Demo(store, os.Getenv("ROUTINE_DEMO_MCP_TOKEN"))
 	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
@@ -170,4 +176,17 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		h.ServeHTTP(w, r)
 	})
 	return local, cleanup, nil
+}
+
+func loopbackAddress(demo bool, port string) (string, error) {
+	if demo {
+		return "127.0.0.1:0", nil
+	}
+	if port == "" {
+		port = "8085"
+	}
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		return "", errors.New("invalid ROUTINE_PORT")
+	}
+	return net.JoinHostPort("127.0.0.1", port), nil
 }

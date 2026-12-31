@@ -1,0 +1,25 @@
+FROM docker.io/library/golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY generated/core/ generated/core/
+COPY internal/aishk/*.go internal/aishk/
+COPY internal/googleevents/*.go internal/googleevents/
+COPY internal/hkcalendar/*.go internal/hkcalendar/
+COPY internal/policy/*.go internal/policy/
+COPY internal/routine/*.go internal/routine/
+COPY internal/routinecommand/*.go internal/routinecommand/
+COPY internal/routinedisplay/*.go internal/routinedisplay/
+COPY internal/routinemcp/*.go internal/routinemcp/
+COPY internal/routineweb/*.go internal/routineweb/*.html internal/routineweb/
+COPY cmd/routine-clock/*.go cmd/routine-clock/
+RUN CGO_ENABLED=1 go build -p 1 -tags 'netgo osusergo sqlite_fts5 sqlite_omit_load_extension' \
+    -trimpath -ldflags='-s -w -linkmode=external -extldflags=-static' \
+    -o /out/routine-clock ./cmd/routine-clock
+
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /usr/share/zoneinfo/ /usr/share/zoneinfo/
+COPY --from=build /out/routine-clock /routine-clock
+USER 65532:65532
+ENTRYPOINT ["/routine-clock"]

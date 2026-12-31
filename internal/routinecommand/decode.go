@@ -26,7 +26,7 @@ func decode(body io.Reader) (routine.Command, string, bool) {
 		return routine.Command{}, "", false
 	}
 	return routine.Command{
-		ID: id, Actor: "Tablet parent", Device: "preview-tablet", Choice: choice, Expected: expected,
+		ID: id, Actor: "Tablet parent", Choice: choice, Expected: expected,
 		Plan: routine.Plan{Name: name, Deadline: deadline},
 	}, instance, true
 }

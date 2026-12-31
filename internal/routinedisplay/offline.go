@@ -16,9 +16,9 @@ type OfflineReader interface {
 	Offline(context.Context) (routine.OfflineWeek, error)
 }
 
-// OfflineDemo is only mounted alongside the disposable command preview.
-// Both routes must share one instance ID throughout the preview's lifetime.
-func OfflineDemo(store OfflineReader, token, instance string) http.Handler {
+// Offline serves enrolled tablets or the disposable preview.
+// Both routes must share one instance ID for the lifetime of the database.
+func Offline(store OfflineReader, token, instance string) http.Handler {
 	expected := sha256.Sum256([]byte("Bearer " + token))
 	enabled := token != "" && instance != ""
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -1105,3 +1105,16 @@ A missing occurrence can have moved outside the query window. Only an explicit c
 - `go test -tags sqlite_fts5 ./internal/policy -run '^TestCalendar(Tracked|Update)$'` failed tracking and five action cases before the generated bridge passed. Simulated Google responses exposed missing cancellation handling. Web tests first failed on missing controls and rejected follow requests.
 - `go test -count=1 -tags sqlite_fts5 ./internal/routine ./cmd/routine-clock -run 'TestFollow|TestCalendarMCPFollow'` initially rejected refreshes and then missed a simulated automatic move. Passed after wiring refresh and the watcher. Real temporary SQLite covers no partial edits, stale revisions, parent overrides, overlap rejection and active-step protection.
 - The loopback demo loaded public and school dates, followed a fictional swimming lesson, refreshed, froze and followed again. The emulator cached revision 7 with only the selected activity label and times. A short-lived token still needs external renewal.
+
+## D083 — Enroll individual tablets for private clock sync
+
+**Status** Implemented locally. Live proxy trust, Synology compatibility, recovery rehearsal and production MCP access remain open.
+
+Use separate read and command credentials for each device. Load a private file at startup and reject shared keys or unsafe permissions. Keep the legacy display credential read-only. The additive SQLite singleton gives a stable database identity. Scope the wire identity to each configured device so a mixed credential pair cannot pass verification. Use existing revision and receipt rules. No scheduling rule changed.
+
+The clock container has a separate data directory, non-root user and loopback listener. Host networking requires trusting all local callers of the listener because the parent page relies on identity headers from the private proxy. Do not expose the listener to untrusted callers.
+
+- `go test -count=1 -tags sqlite_fts5 ./cmd/routine-clock -run TestPrivateTablet` first returned 403 for offline reads and accepted invalid config. A later test found mixed device credentials could pass pairing. Both passed after per-device routing and scoping. TestLoopbackPort rejected the old fixed address for ephemeral integration tests.
+- `go test -tags sqlite_fts5 ./internal/routine -run TestSyncInstance` first failed restart, concurrency and cancellation. Ten race-enabled repetitions passed using real SQLite. Command tests first failed against the demo handler, then passed device isolation, restart and receipt replay. The full Go race suite passed, then focused clock race and vet checks passed after port and device changes.
+- Two static container checks failed before the files existed. Eight container and pin checks passed with pytest. No Docker build or live deployment was performed.
+- A JVM test used the persistent process, temporary SQLite and a local TLS proxy. A separate emulator paired, cold-started offline showing the current activity and reconnected through a temporary certificate trusted only in a disposable test build. No physical device or live account participated.

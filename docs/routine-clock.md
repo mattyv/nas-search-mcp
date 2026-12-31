@@ -7,13 +7,13 @@ Run `go run -tags sqlite_fts5 ./cmd/routine-clock -demo` from the repository roo
 3. Choose **Keep** to leave everything unchanged, **Replace** to change the active step or **Queue** to add breakfast after the current routine.
 4. Open two tabs. Change the routine in one and try to confirm the old request in the other. The page should ask you to review the changed routine.
 
-Use **Refresh** for an updated snapshot. Departure dates and times use Hong Kong time. Durations range from one minute to 24 hours. A queued departure needs to fall after the preceding steps. The page consumes missed transitions when a request arrives. Automatic browser updates, tablet enrollment and undo are pending.
+Use **Refresh** for an updated snapshot. Departure dates and times use Hong Kong time. Durations range from one minute to 24 hours. A queued departure needs to fall after the preceding steps. The page consumes missed transitions when a request arrives. Automatic browser updates and undo are pending. The private service supports manual tablet enrollment.
 
 ## Private service boundary
 
 The non-demo process listens on 127.0.0.1 port 8085. It expects a dedicated absolute SQLite path in `ROUTINE_DB`, a single HTTPS origin without a trailing slash in `ROUTINE_ORIGIN` and comma-separated parent logins in `ROUTINE_PARENTS`.
 
-Only run it on a trusted host behind a private Tailscale Serve proxy that supplies the authenticated identity and strips caller-supplied identity headers. A local caller with access to the listener can impersonate a parent. Keep it off the LAN and public internet. Keep the clock on a separate origin from the memory editor. No deployment configuration is included in this preview.
+Only run it on a trusted host behind a private Tailscale Serve proxy that supplies the authenticated identity and strips caller-supplied identity headers. A local caller with access to the listener can impersonate a parent. Keep it off the LAN and public internet. Keep the clock on a separate origin from the memory editor. See the [isolated container configuration](clock-container.md) for deployment prerequisites.
 
 See D073 in [the decision log](../decisions/README.md) for the verification boundary and remaining release checks.
 
@@ -23,9 +23,17 @@ The Android debug preview reads `GET /v1/display` through an emulator loopback c
 
 Outside the demo the route is disabled by default. A separate random `ROUTINE_DISPLAY_TOKEN` of at least 32 bytes enables it for private HTTPS use behind the trusted proxy. Keep credentials out of URLs, logs and source control. This initial read-only interface does not yet support individual device revocation or offline edits.
 
+## Enroll a tablet
+
+The private service enables offline and command routes only when a dedicated device file is configured. Use the [private container instructions](clock-container.md) for the file format and permissions. A direct process can use an absolute path in `ROUTINE_TABLETS_FILE` and override the loopback port with `ROUTINE_PORT`. The default is 8085. Port zero chooses a temporary port for integration tests.
+
+The tablet uses a different line from the server file. Give the parent the private HTTPS origin, read token and command token separated by single spaces. Keep this line out of messages, URLs and logs. In the idle clock's PIN-protected settings choose **Link to NAS**. The tablet checks both credentials against the same database and device before saving. Each read token permits display and seven-day reads. Each command token permits parent review and fixed-deadline timer commands. Neither grants parent web access. Only the demo exposes MCP.
+
+Remove the device row and restart the private service to revoke access. Remove the file setting entirely when disabling the last device. Revocation stops new requests. Offline copies can keep running until expiry. Disconnect in the tablet parent panel to remove its saved link and cached week.
+
 ## Two-way local test
 
-Only a disposable demo accepts tablet commands. Its parent review endpoint is `GET /v1/review`. The preview sends one fixed deadline at a time to `POST /v1/commands`. Commands carry the demo instance, UUID, expected revision, choice, activity and absolute deadline. The service checks the revision at commit. Retrying the same payload after a lost reply returns the receipt. A new demo requires fresh confirmation. A queued edit must finish after all earlier steps. Neither endpoint is enabled in the persistent service.
+A disposable demo uses public test credentials. Its parent review endpoint is `GET /v1/review`. The preview sends one fixed deadline at a time to `POST /v1/commands`. Commands carry the demo instance, UUID, expected revision, choice, activity and absolute deadline. The service checks the revision at commit. Retrying the same payload after a lost reply returns the receipt. A new demo requires fresh confirmation. A queued edit must finish after all earlier steps. The persistent service requires an enrolled tablet for these endpoints.
 
 ## Weekly planner
 
@@ -65,7 +73,7 @@ On a timer conflict, tell the parent who started the activity, its start time, d
 
 The loopback demo serves `GET /v1/offline` to its display client. One response contains the current state, preview instance, live and planner revisions, and ordered activity intervals through the end of the seventh Hong Kong calendar date including today. Empty gaps are idle. The response omits initiators, command IDs and template names. The public demo token must never be used for real household data.
 
-The service reads the plan and live journal together. The active step and any queued commands run first. The original schedule resumes where the queue finishes. The debug tablet retains one snapshot per preview port across app restarts on the same boot. After a reboot, reopening the app can restore an unexpired week if automatic time is enabled and the new boot began at or after the saved server observation. If those checks fail, reconnect to refresh the schedule. Android automatic time is an assumption about clock accuracy. It cannot establish the true time while offline. This route is disabled in the persistent service.
+The service reads the plan and live journal together. The active step and any queued commands run first. The original schedule resumes where the queue finishes. The debug tablet retains one snapshot per preview port across app restarts on the same boot. After a reboot, reopening the app can restore an unexpired week if automatic time is enabled and the new boot began at or after the saved server observation. If those checks fail, reconnect to refresh the schedule. Android automatic time is an assumption about clock accuracy. It cannot establish the true time while offline. The private service shares the same offline response format with enrolled tablets.
 
 ## Selected Google Calendar events
 

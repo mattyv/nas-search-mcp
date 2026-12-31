@@ -21,7 +21,7 @@ func TestOfflineWeeklyPlan(t *testing.T) {
 	store, now := fixture(t)
 	monday := time.Date(2027, 1, 4, 0, 0, 0, 0, time.FixedZone("HKT", 8*3600))
 	*now = monday.Add(6 * time.Hour)
-	h := OfflineDemo(store, token, "test-session")
+	h := Offline(store, token, "test-session")
 	until := monday.AddDate(0, 0, 7).UnixMilli()
 	idle := check(t, h, offlineRequest(bearer), 200)
 	want := fmt.Sprintf(`{"version":1,"revision":0,"nowMs":%d,"current":null,"next":null,"instance":"test-session","planRevision":0,"untilMs":%d,"slots":[]}`, now.UnixMilli(), until)
@@ -52,7 +52,7 @@ func TestOfflineWeeklyPlan(t *testing.T) {
 
 func TestOfflineReadOnly(t *testing.T) {
 	store, _ := fixture(t)
-	h := OfflineDemo(store, token, "session")
+	h := Offline(store, token, "session")
 	for _, r := range []*http.Request{offlineRequest(), offlineRequest("Bearer local-command-preview-only"), offlineRequest(bearer, bearer)} {
 		check(t, h, r, 401)
 	}
@@ -65,7 +65,7 @@ func TestOfflineReadOnly(t *testing.T) {
 		check(t, h, r, 405)
 	}
 	check(t, h, request(bearer), 404)
-	check(t, OfflineDemo(store, "", "session"), offlineRequest("Bearer "), 404)
+	check(t, Offline(store, "", "session"), offlineRequest("Bearer "), 404)
 	store.Close()
 	if got := check(t, h, offlineRequest(bearer), 503); strings.Contains(got, "sql") {
 		t.Fatal("storage failure leaked")
@@ -78,7 +78,7 @@ func (oversizeWeek) Offline(context.Context) (routine.OfflineWeek, error) {
 	return routine.OfflineWeek{Slots: []routine.OfflineSlot{{Name: strings.Repeat("A", 2<<20)}}}, nil
 }
 func TestNoPartialOfflineSnapshot(t *testing.T) {
-	got := check(t, OfflineDemo(oversizeWeek{}, token, "session"), offlineRequest(bearer), 503)
+	got := check(t, Offline(oversizeWeek{}, token, "session"), offlineRequest(bearer), 503)
 	if len(got) > 256 || strings.Contains(got, "AAA") {
 		t.Fatal("partial snapshot returned")
 	}
