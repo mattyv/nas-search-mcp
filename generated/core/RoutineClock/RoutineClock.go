@@ -81,6 +81,12 @@ func (_static *CompanionStruct_Default___) OfflineAction(now _dafny.Int, deadlin
 		return Companion_Default___.SendOffline()
 	}
 }
+func (_static *CompanionStruct_Default___) InSlot(now _dafny.Int, start _dafny.Int, end _dafny.Int) bool {
+	return (((start).Sign() != -1) && ((now).Cmp(start) >= 0)) && ((now).Cmp(end) < 0)
+}
+func (_static *CompanionStruct_Default___) ValidSlot(previousEnd _dafny.Int, start _dafny.Int, end _dafny.Int, until _dafny.Int) bool {
+	return ((((previousEnd).Sign() != -1) && ((previousEnd).Cmp(start) <= 0)) && (Companion_Default___.InSlot(start, start, end))) && ((end).Cmp(until) <= 0)
+}
 func (_static *CompanionStruct_Default___) PauseMillis(now _dafny.Int, deadline _dafny.Int) _dafny.Int {
 	return Companion_Default___.RemainingMillis(now, deadline)
 }

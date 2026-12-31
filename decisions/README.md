@@ -1047,3 +1047,14 @@ Use the existing MCP Go SDK and the same clock store as the parent page. A separ
 - In `internal/routinemcp`, `go test -tags sqlite_fts5 -count=1 planner.go planner_test.go` failed three groups against placeholders and passed after registration and field mapping. The SDK client exercised real SQLite with a simulated holiday response.
 - `go test -race -tags sqlite_fts5 ./...` passed with the local integration environment. The clock command and MCP package also passed three race runs and go vet. Six build pin tests passed. `scripts/build-core.sh` verified 206 core obligations and passed executable checks without changing generated code. These proofs cover the existing scheduling rules. Transport, validation and client decisions remain outside the proofs.
 - A separate disposable process listed all six tools, imported 51 public dates from the live 1823 feed and showed an attributed breakfast timer on the parent page. No external assistant, physical display pair, live NAS or family data was used. Before deployment, test individual parent authentication and revocation, real client confirmation prompts and two independently enrolled displays.
+
+## D078 — Resolve seven local dates for disconnected display testing
+
+**Status** Accepted for the Mac and Android debug preview only.
+
+Keep recurrence, holiday handling and queue projection on the service. Read both revisions under one SQLite transaction, then expand the captured plan outside the lock. The display receives ordered half-open intervals, with an exclusive horizon at Hong Kong midnight after the seventh date. A rolling seven-date view can cover less than 168 hours. Both command review and offline display use the same random demo instance. Display replies exclude parent identity. A response exceeding 2 MiB fails as a whole.
+
+- `dafny verify core/RoutineClock.dfy` initially reported two failed postconditions and 15 verified. Both interval predicates now verify. `scripts/build-core.sh` passed 208 obligations and the executable checks. The Go stubs failed 15 comparisons before `go test -count=1 -tags sqlite_fts5 ./internal/policy -run '^TestClockOfflineSlots$'` passed the same 14 rows used on Android.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routine -run TestOffline` failed three examples on an empty forecast. Real SQLite now covers an active step, a manual queue, restoration at the original deadline, a day off and the final midnight.
+- `go test -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock -run 'TestOffline|TestNoPartialOffline'` failed four groups before routing. Race tests passed for the real demo and SQLite, including credential separation and origin handling. An oversized reader fixture exercised the response limit.
+- Device persistence, elapsed-time anchoring and HTTP delivery are outside the proofs. Test real hardware reboot recovery and performance on the NAS before enabling a persistent endpoint.

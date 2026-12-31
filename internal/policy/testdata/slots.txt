@@ -1,0 +1,15 @@
+now previousEnd start end until inSlot validSlot
+0 0 0 1 1 true true
+1 0 0 1 1 false true
+1 1 1 2 2 true true
+9 5 10 20 30 false true
+19 5 10 20 20 true true
+20 5 10 20 20 false true
+10 11 10 20 30 true false
+10 0 10 20 19 true false
+10 -1 10 20 20 true false
+0 0 -1 1 1 false false
+0 0 0 0 1 false false
+9 0 10 9 10 false false
+-1 0 0 10 10 false true
+9223372036854775806 0 9223372036854775806 9223372036854775807 9223372036854775807 true true

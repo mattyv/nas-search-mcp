@@ -24,9 +24,12 @@ type preview struct {
 	instance string
 }
 
-func New(store *routine.Store) http.Handler {
+func New(store *routine.Store) *preview {
 	return &preview{store: store, instance: rand.Text()}
 }
+
+// Instance identifies this temporary database across command and offline reads.
+func (p *preview) Instance() string { return p.instance }
 
 func (p *preview) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

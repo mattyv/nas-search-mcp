@@ -122,6 +122,7 @@ func parentRoutes(store *routine.Store, origin string, parents []string, token s
 func demoHandler(host string) (http.Handler, func(), error) {
 	const origin = routineweb.PreviewOrigin
 	const actor = "preview@example.invalid"
+	const displayToken = "local-preview-only"
 	dir, err := os.MkdirTemp("", "routine-preview-")
 	if err != nil {
 		return nil, nil, err
@@ -132,16 +133,21 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	cleanup := func() { store.Close(); os.RemoveAll(dir) }
-	h, err := parentRoutes(store, origin, []string{actor}, "local-preview-only")
+	h, err := parentRoutes(store, origin, []string{actor}, displayToken)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
 	tablet := routinecommand.New(store)
+	offline := routinedisplay.OfflineDemo(store, displayToken, tablet.Instance())
 	assistant := routinemcp.Demo(store, os.Getenv("ROUTINE_DEMO_MCP_TOKEN"))
 	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
 			http.Error(w, "Local preview only", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == routinedisplay.OfflinePath {
+			offline.ServeHTTP(w, r)
 			return
 		}
 		if r.URL.Path == routinemcp.Path {

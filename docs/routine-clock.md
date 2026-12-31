@@ -35,7 +35,7 @@ Saving the same template name updates all its uses. Remove schedules before dele
 
 Use **Refresh holidays** to import public dates from 1823. Only schedules with holiday skipping enabled use the saved dates. A failed refresh preserves the previous list. Add school closures as date exceptions. Refresh is manual. There is no school or personal calendar connection in this preview.
 
-The demo database disappears when the process stops. The display learns scheduled steps while connected. It cannot calculate a future week independently while disconnected.
+The demo database disappears when the process stops. The debug display receives resolved steps while connected. It can continue through the cached week without calculating recurrence locally.
 
 ## Local MCP preview
 
@@ -53,3 +53,9 @@ Generate a fresh random credential of at least 32 bytes in a local secret manage
 | routine_holidays | Supply expected planner revision to refresh the public 1823 list. This makes an external request. |
 
 On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all six demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.
+
+## Disconnected display preview
+
+The loopback demo serves `GET /v1/offline` to its display client. One response contains the current state, preview instance, live and planner revisions, and ordered activity intervals through the end of the seventh Hong Kong calendar date including today. Empty gaps are idle. The response omits initiators, command IDs and template names. The public demo token must never be used for real household data.
+
+The service reads the plan and live journal together. The active step and any queued commands run first. The original schedule resumes where the queue finishes. The debug tablet retains one snapshot per preview port across app restarts on the same boot. After a reboot or cache expiry it needs a fresh connection. This route is disabled in the persistent service.

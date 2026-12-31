@@ -41,6 +41,18 @@ module RoutineClock {
     else SendOffline
   }
 
+  // A shared boundary belongs only to the following slot.
+  predicate InSlot(now: int, start: int, end: int)
+    ensures InSlot(now, start, end) <==> 0 <= start <= now < end
+  { start >= 0 && now >= start && now < end }
+
+  predicate ValidSlot(previousEnd: int, start: int, end: int, until: int)
+    ensures ValidSlot(previousEnd, start, end, until) <==>
+      0 <= previousEnd <= start < end <= until
+    ensures ValidSlot(previousEnd, start, end, until) ==>
+      InSlot(start, start, end) && !InSlot(end, start, end)
+  { 0 <= previousEnd <= start && InSlot(start, start, end) && end <= until }
+
   // Signed millisecond instants cross the host boundary as int64.
   const Highest: int := 9223372036854775807
   const Lowest: int := -9223372036854775808
