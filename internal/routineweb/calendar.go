@@ -26,12 +26,22 @@ type CalendarService interface {
 type calendarPage struct {
 	routine.Calendar
 	SourceDown bool
+	Status     int
 	Notice     string
+}
+
+func (p calendarPage) HasFollowed() bool {
+	for _, event := range p.Saved {
+		if event.Follow {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *server) showCalendar(w http.ResponseWriter, r *http.Request, status int, notice string) {
 	data, err := s.calendar.Calendar(r.Context())
-	renderPage(w, status, calendarScreen, calendarPage{Calendar: data, SourceDown: err != nil, Notice: notice})
+	renderPage(w, status, calendarScreen, calendarPage{Calendar: data, Status: status, SourceDown: err != nil, Notice: notice})
 }
 
 func (s *server) editCalendar(w http.ResponseWriter, r *http.Request, actor string) {
@@ -48,6 +58,10 @@ func (s *server) editCalendar(w http.ResponseWriter, r *http.Request, actor stri
 	switch status {
 	case "applied":
 		http.Redirect(w, r, calendarPath, http.StatusSeeOther)
+	case "unchanged":
+		s.showCalendar(w, r, 200, "No changes found. Saved copies are up to date.")
+	case "review":
+		s.showCalendar(w, r, 409, "An event is missing or changed between timed and all-day. All saved copies are unchanged. Check the source calendar before trying again.")
 	case "stale":
 		s.showCalendar(w, r, 409, "The plan or event changed. Review the latest times before trying again.")
 	case "active":
@@ -55,7 +69,7 @@ func (s *server) editCalendar(w http.ResponseWriter, r *http.Request, actor stri
 	case "invalid":
 		s.showCalendar(w, r, 400, "No changes saved. Check the event, display name and any overlapping imports.")
 	case "unavailable":
-		s.showCalendar(w, r, 503, "Could not verify the selected event. Saved dates are unchanged.")
+		s.showCalendar(w, r, 503, "Could not verify the calendar. Saved copies are unchanged.")
 	default:
 		unavailable(w)
 	}
@@ -63,7 +77,7 @@ func (s *server) editCalendar(w http.ResponseWriter, r *http.Request, actor stri
 
 var eventKey = regexp.MustCompile("^[0-9a-f]{64}$")
 
-// Only accept the selected source key, its reviewed times and a parent label.
+// Refresh applies to all followed copies. Freeze and remove target one key.
 // The store rechecks those times and whether the event is all-day.
 func calendarChange(f url.Values, actor string) (routine.PlanChange, bool) {
 	for _, values := range f {
@@ -73,11 +87,17 @@ func calendarChange(f url.Values, actor string) (routine.PlanChange, bool) {
 	}
 	revision, err := strconv.ParseInt(f.Get("revision"), 10, 64)
 	change := routine.PlanChange{Actor: actor, Expected: revision, Action: f.Get("action")}
-	change.Event.Key = f.Get("key")
-	if err != nil || !eventKey.MatchString(change.Event.Key) {
+	if err != nil {
 		return change, false
 	}
-	if change.Action == "delete-calendar" {
+	if change.Action == "refresh-calendar" {
+		return change, len(f) == 2
+	}
+	change.Event.Key = f.Get("key")
+	if !eventKey.MatchString(change.Event.Key) {
+		return change, false
+	}
+	if change.Action == "delete-calendar" || change.Action == "freeze-calendar" {
 		return change, len(f) == 3
 	}
 	if change.Action != "calendar" {
@@ -89,12 +109,20 @@ func calendarChange(f url.Values, actor string) (routine.PlanChange, bool) {
 		return change, false
 	}
 	change.Event.Start, change.Event.End = start, end
+	fields := 5
+	if f.Has("follow") {
+		if f.Get("follow") != "on" {
+			return change, false
+		}
+		change.Event.Follow = true
+		fields++
+	}
 	if !f.Has("label") {
-		return change, len(f) == 5
+		return change, len(f) == fields
 	}
 	label := strings.TrimSpace(f.Get("label"))
 	change.Event.Label = label
-	return change, len(f) == 6 && label != "" && utf8.ValidString(label) && utf8.RuneCountInString(label) <= 48
+	return change, len(f) == fields+1 && label != "" && utf8.ValidString(label) && utf8.RuneCountInString(label) <= 48
 }
 
 func calendarRange(e routine.CalendarEvent) string {

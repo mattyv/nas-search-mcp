@@ -1589,4 +1589,23 @@ module Core {
       to := if end >= day + CalendarDayMs then 1440 else (end - day) / CalendarMinuteMs;
     }
   }
+
+  predicate CalendarTracked(follow: bool, end: int, now: int)
+    ensures CalendarTracked(follow,end,now) <==> follow && end > now
+  { follow && now < end }
+
+  function CalendarUpdate(follow: bool, live: bool, found: bool, cancelled: bool,
+                          sameKind: bool, sameTimes: bool, eligible: bool): (result: string)
+    ensures result == "keep" <==> !follow || !live || (found && !cancelled && sameKind && sameTimes && eligible)
+    ensures result == "review" <==> follow && live && (!found || (!cancelled && (!sameKind || !eligible)))
+    ensures result == "remove" <==> follow && live && found && cancelled
+    ensures result == "move" <==> follow && live && found && !cancelled && sameKind && !sameTimes && eligible
+  {
+    if !follow || !live then "keep"
+    else if !found then "review"
+    else if cancelled then "remove"
+    else if !sameKind || !eligible then "review"
+    else if sameTimes then "keep"
+    else "move"
+  }
 }

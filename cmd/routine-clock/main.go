@@ -96,7 +96,7 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 		store.Close()
 		return nil, nil, err
 	}
-	return h, func() { store.Close() }, nil
+	return h, watchCalendar(store), nil
 }
 
 func parentRoutes(store *routine.Store, origin string, parents []string, token string) (http.Handler, error) {

@@ -91,3 +91,19 @@ func TestCalendarMCPSelection(t *testing.T) {
 		t.Fatal("import still present")
 	}
 }
+func TestCalendarMCPFollow(t *testing.T) {
+	s, _ := demoClient(t)
+	result, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: "routine_calendar", Arguments: map[string]any{}})
+	if err != nil || result.IsError {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(result.StructuredContent)
+	var page routine.Calendar
+	if json.Unmarshal(raw, &page) != nil || len(page.Events) == 0 {
+		t.Fatal(string(raw))
+	}
+	e := page.Events[0]
+	clockCall(t, s, "routine_import", map[string]any{"action": "save", "expected": 0, "key": e.Key, "start_ms": e.Start, "end_ms": e.End, "label": "Swim", "follow": true}, "applied")
+	clockCall(t, s, "routine_import", map[string]any{"action": "refresh", "expected": 1}, "unchanged")
+	clockCall(t, s, "routine_import", map[string]any{"action": "freeze", "key": e.Key, "expected": 1}, "applied")
+}

@@ -51,7 +51,7 @@ type refreshInput struct {
 	Expected int64 `json:"expected" jsonschema:"Planner revision from routine_week."`
 }
 type planReply struct {
-	Status string `json:"status" jsonschema:"applied, stale, active, invalid or unavailable. Only applied changes the plan."`
+	Status string `json:"status" jsonschema:"applied, unchanged, review, stale, active, invalid or unavailable. Only applied changes the plan."`
 }
 
 func (p plannerTools) template(ctx context.Context, _ *mcp.CallToolRequest, in templateInput) (*mcp.CallToolResult, planReply, error) {

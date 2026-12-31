@@ -148,3 +148,81 @@ func TestCalendarSecurityAndErrors(t *testing.T) {
 		contains(t, response(t, h, calendarRequest(post), code), `role="alert"`, "Pack &lt;bag&gt;")
 	}
 }
+
+func TestCalendarFollowDisplay(t *testing.T) {
+	h, f := calendarHandler(t)
+	f.data.Saved[0].Follow = true
+	body := response(t, h, calendarRequest(nil), 200)
+	contains(t, body, "Follow changes", "Following", "Fixed copy", "Stop following", "Refresh followed events", "manual refresh only", "explicit cancellation", "missing event")
+	if strings.Count(body, `name="follow"`) != 2 || strings.Contains(body, "checked") || strings.Count(body, `value="freeze-calendar"`) != 1 || strings.Count(body, `value="refresh-calendar"`) != 1 {
+		t.Fatal("expected one unchecked option per import, one stop for a followed event and one global refresh")
+	}
+	if strings.Contains(body, "Last automatic check") || strings.Contains(body, "every 15 minutes") {
+		t.Error("demo has no automatic checks")
+	}
+	f.data.Demo = false
+	f.data.LastCheck = "4 Jan 2027 · 08:15 <review>"
+	body = response(t, h, calendarRequest(nil), 200)
+	contains(t, body, "every 15 minutes", "Last automatic check", "4 Jan 2027 · 08:15 &lt;review&gt;")
+	if strings.Contains(body, "manual refresh only") {
+		t.Error("non-demo page showed preview text")
+	}
+	f.sourceErr = errors.New("private credentials")
+	body = response(t, h, calendarRequest(nil), 200)
+	contains(t, body, "Calendar source unavailable", "Stop following")
+	if len(f.writes) > 0 {
+		t.Fatal("rendering controls changed calendar")
+	}
+}
+func TestCalendarFollowChanges(t *testing.T) {
+	h, f := calendarHandler(t)
+	for i, e := range f.data.Events {
+		form := eventForm(e)
+		form.Set("follow", "on")
+		response(t, h, calendarRequest(form), 303)
+		c := f.writes[i]
+		if c.Action != "calendar" || !c.Event.Follow || c.Event.Start != e.Start || c.Event.Key != e.Key || c.Actor != parents[1] || c.Expected != 17 {
+			t.Fatal(c)
+		}
+	}
+	key := f.data.Saved[0].Key
+	stop := url.Values{"action": {"freeze-calendar"}, "key": {key}, "revision": {"17"}}
+	refresh := url.Values{"action": {"refresh-calendar"}, "revision": {"18"}}
+	response(t, h, calendarRequest(stop), 303)
+	response(t, h, calendarRequest(refresh), 303)
+	if len(f.writes) != 4 {
+		t.Fatal(f.writes)
+	}
+	if c := f.writes[2]; c.Action != "freeze-calendar" || c.Actor != parents[1] || c.Expected != 17 || c.Event != (routine.CalendarEvent{Key: key}) {
+		t.Fatal(c)
+	}
+	if c := f.writes[3]; c.Action != "refresh-calendar" || c.Actor != parents[1] || c.Expected != 18 || c.Event != (routine.CalendarEvent{}) {
+		t.Fatal(c)
+	}
+	f.status = "unchanged"
+	contains(t, response(t, h, calendarRequest(refresh), 200), "No changes found")
+	f.status = "review"
+	contains(t, response(t, h, calendarRequest(refresh), 409), "missing", "changed", "All saved copies are unchanged")
+}
+func TestCalendarFollowRejectMixedForms(t *testing.T) {
+	h, f := calendarHandler(t)
+	form := eventForm(f.data.Events[0])
+	form.Set("follow", "off")
+	response(t, h, calendarRequest(form), 400)
+	form.Set("follow", "on")
+	form.Add("follow", "on")
+	response(t, h, calendarRequest(form), 400)
+	key := f.data.Saved[0].Key
+	for _, bad := range []url.Values{
+		{"action": {"refresh-calendar"}, "revision": {"17"}, "key": {key}},
+		{"action": {"refresh-calendar"}, "revision": {"17"}, "follow": {"on"}},
+		{"action": {"freeze-calendar"}, "revision": {"17"}},
+		{"action": {"freeze-calendar"}, "revision": {"17"}, "key": {key}, "follow": {"on"}},
+		{"action": {"delete-calendar"}, "revision": {"17"}, "key": {key}, "follow": {"on"}},
+	} {
+		response(t, h, calendarRequest(bad), 400)
+	}
+	if len(f.writes) != 0 {
+		t.Fatal("malformed change sent")
+	}
+}

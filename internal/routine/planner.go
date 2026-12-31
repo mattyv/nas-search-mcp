@@ -51,6 +51,14 @@ func (s *Store) ChangePlan(ctx context.Context, c PlanChange) (string, error) {
 		}
 		c.Event = event
 	}
+	var updates map[string]CalendarEvent
+	if c.Action == "refresh-calendar" {
+		events, status, err := s.refreshInput(ctx, c.Expected)
+		if err != nil || status != "" {
+			return status, err
+		}
+		updates = events
+	}
 	var holidays map[string]string
 	var fetch func(context.Context) (map[string]string, error)
 	switch c.Action {
@@ -92,7 +100,14 @@ func (s *Store) ChangePlan(ctx context.Context, c PlanChange) (string, error) {
 	if err = h.applySchedule(ctx, tx, p, false); err != nil {
 		return "", err
 	}
-	if !p.edit(c, holidays) || !p.valid() {
+	if c.Action == "refresh-calendar" {
+		if status := p.reconcile(updates, now); status != "applied" {
+			return status, nil
+		}
+	} else if !p.edit(c, holidays) {
+		return "invalid", nil
+	}
+	if !p.valid() {
 		return "invalid", nil
 	}
 	if err = h.applySchedule(ctx, tx, p, true); errors.Is(err, errActive) {
@@ -145,7 +160,7 @@ func (p planner) template(name string) (Template, bool) {
 }
 func (p *planner) edit(c PlanChange, holidays map[string]string) bool {
 	switch c.Action {
-	case "calendar", "delete-calendar":
+	case "calendar", "delete-calendar", "freeze-calendar":
 		return p.editImport(c)
 	case "template":
 		i := p.templateIndex(c.Template.Name)

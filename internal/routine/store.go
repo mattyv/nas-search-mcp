@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -20,12 +21,13 @@ import (
 )
 
 type Store struct {
-	calendarSource CalendarSource
-	demoCalendar   bool
-	fetchSchool    func(context.Context) (map[string]string, error)
-	fetchHolidays  func(context.Context) (map[string]string, error)
-	db             *sql.DB
-	now            func() time.Time
+	lastCalendarCheck atomic.Pointer[string]
+	calendarSource    CalendarSource
+	demoCalendar      bool
+	fetchSchool       func(context.Context) (map[string]string, error)
+	fetchHolidays     func(context.Context) (map[string]string, error)
+	db                *sql.DB
+	now               func() time.Time
 }
 type snapshot struct {
 	Scheduled bool

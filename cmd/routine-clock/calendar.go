@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/mattyv/nas-search-mcp/internal/googleevents"
@@ -29,10 +30,23 @@ func configureCalendar(s *routine.Store, demo bool, list listGoogle) {
 		}
 		events := make([]routine.CalendarEvent, 0, len(source))
 		for _, event := range source {
-			events = append(events, routine.CalendarEvent{Key: event.Key, Title: event.Title, Start: event.Start.UnixMilli(), End: event.End.UnixMilli(), AllDay: event.AllDay})
+			events = append(events, routine.CalendarEvent{Key: event.Key, Title: event.Title, Start: event.Start.UnixMilli(), End: event.End.UnixMilli(), AllDay: event.AllDay, Cancelled: event.Cancelled})
 		}
 		return events, nil
 	}, false)
+}
+
+// Stop any outstanding provider request before closing the journal.
+func watchCalendar(s *routine.Store) func() {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		s.WatchCalendar(ctx, ticker.C)
+	}()
+	return sync.OnceFunc(func() { cancel(); <-done; s.Close() })
 }
 
 // Fictional source only. The preview uses the same review and save flow as the private service.

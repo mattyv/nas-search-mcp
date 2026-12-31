@@ -43,7 +43,7 @@ func TestListPages(t *testing.T) {
 		q := r.URL.Query()
 		for name, want := range map[string]string{
 			"timeMin": "2027-01-04T00:00:00+08:00", "timeMax": "2027-01-11T00:00:00+08:00", "timeZone": "Asia/Hong_Kong",
-			"singleEvents": "true", "orderBy": "startTime", "maxResults": "250",
+			"singleEvents": "true", "showDeleted": "true", "orderBy": "startTime", "maxResults": "250",
 			"fields": "nextPageToken,items(id,status,summary,start(date,dateTime),end(date,dateTime))",
 		} {
 			if q.Get(name) != want {
@@ -55,7 +55,7 @@ func TestListPages(t *testing.T) {
 			if q.Has("pageToken") {
 				t.Fatal("unexpected page token")
 			}
-			return reply(200, `{"nextPageToken":"private+/=&","items":[{"status":"cancelled"},{"status":"tentative"},`+allDay+`]}`)
+			return reply(200, `{"nextPageToken":"private+/=&","items":[{"status":"tentative"},`+allDay+`]}`)
 		case 2:
 			if q.Get("pageToken") != "private+/=&" {
 				t.Fatal("missing page token")
@@ -184,5 +184,30 @@ func TestProviderTimeBudget(t *testing.T) {
 	})
 	if _, err := list(t.Context(), fakeToken, calendarID, monday, nextMonday, transport); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCancellationOnlyRetainsScopedKey(t *testing.T) {
+	want := Event{Key: fmt.Sprintf("%x", sha256.Sum256([]byte(calendarID+"\x00private-id"))), Cancelled: true}
+	for _, item := range []string{
+		`{"id":"private-id","status":"cancelled"}`,
+		strings.Replace(allDay, "confirmed", "cancelled", 1),
+	} {
+		google := fakeGoogle(func(*http.Request) (*http.Response, error) { return reply(200, `{"items":[`+item+`]}`) })
+		events, err := list(t.Context(), fakeToken, calendarID, monday, nextMonday, google)
+		if err != nil || len(events) != 1 || events[0] != want {
+			t.Fatal("expected only scoped key and cancellation flag")
+		}
+	}
+}
+
+func TestRejectAmbiguousCancellation(t *testing.T) {
+	const deleted = `{"id":"private-id","status":"cancelled"}`
+	for _, items := range []string{
+		`{"status":"cancelled"}`, deleted + "," + deleted, allDay + "," + deleted,
+	} {
+		google := fakeGoogle(func(*http.Request) (*http.Response, error) { return reply(200, `{"items":[`+items+`]}`) })
+		data, err := list(t.Context(), fakeToken, calendarID, monday, nextMonday, google)
+		requireFailure(t, data, err)
 	}
 }

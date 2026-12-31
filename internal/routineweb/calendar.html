@@ -28,6 +28,13 @@ a,input,button{font:inherit;border:0;border-radius:.75rem;min-height:2.85rem;pad
 button,a{color:var(--mint);background:#233a34;text-decoration:none;text-align:center;cursor:pointer;font-weight:600}
 a{flex-shrink:0}
 input{display:block;color:inherit;background:#0c1010;width:100%;margin:.35rem 0 0;border:1px solid #455653}
+.follow,.saved{display:flex;align-items:center;gap:.7rem}
+.follow{min-height:2.8rem;cursor:pointer}
+.follow input{width:1.3rem;min-height:1.3rem;margin:0;accent-color:var(--mint)}
+.saved{justify-content:space-between;flex-wrap:wrap}
+.badge{font-size:.79rem;padding:.22rem .58rem;border-radius:.6rem;background:#2a3432;color:#d4dfdb}
+.following{background:#233e35;color:var(--mint)}
+.check{margin:.8rem 0;color:var(--mint)}
 .primary{background:var(--mint);color:#09241e}
 .alert,.remove summary,.remove button{color:#ffc294}
 .alert{margin:.9rem 0}
@@ -38,14 +45,33 @@ input{display:block;color:inherit;background:#0c1010;width:100%;margin:.35rem 0 
 <main>
 <header><div><p>Routine Clock</p><h1>Calendar</h1></div><a href="/planner">Weekly planner</a></header>
 {{if .Demo}}<p class="alert">Local preview · These events are fictional and disappear when the preview stops.</p>{{end}}
-{{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
-<p>All times use Hong Kong time. Each import saves a fixed copy. Later calendar edits won’t update it. Your date exceptions take priority.</p>
+{{if .Notice}}<p {{if eq .Status 200}}class="check" role="status"{{else}}class="alert" role="alert"{{end}}>{{.Notice}}</p>{{end}}
+<p>All times use Hong Kong time. Imports stay fixed unless you choose to follow changes. Your date exceptions take priority.</p>
 <section>
 <h2>Saved imports</h2>
+{{if .Demo}}<p>Preview · manual refresh only.</p>{{else if .Enabled}}<p>The private service checks followed events every 15 minutes.</p>{{end}}
+<p>An explicit cancellation removes only the followed copy. A missing event never removes a saved copy.</p>
+{{if .LastCheck}}<p class="check">Last automatic check · {{.LastCheck}}</p>{{end}}
+{{if and .Enabled .HasFollowed}}
+<form method="post" action="/calendar">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<button name="action" value="refresh-calendar">Refresh followed events</button>
+</form>
+{{end}}
 {{range .Saved}}
 <article>
+<div class="saved">
 <h3>{{if .AllDay}}Day off{{else}}{{.Label}}{{end}}</h3>
+{{if .Follow}}<span class="badge following">Following</span>{{else}}<span class="badge">Fixed copy</span>{{end}}
+</div>
 <p class="range">{{when .}}</p>
+{{if .Follow}}
+<form method="post" action="/calendar">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="key" value="{{.Key}}">
+<button name="action" value="freeze-calendar">Stop following and keep this copy</button>
+</form>
+{{end}}
 <details class="remove">
 <summary>Remove from planner</summary>
 <form method="post" action="/calendar">
@@ -79,12 +105,13 @@ input{display:block;color:inherit;background:#0c1010;width:100%;margin:.35rem 0 
 <input type="hidden" name="end" value="{{.End}}">
 {{if .AllDay}}
 <p>This skips regular routines for the dates shown.</p>
-<button class="primary" name="action" value="calendar">Save as day off</button>
+
 {{else}}
 <label>Name on the children’s clock<input type="text" name="label" maxlength="48" required autocomplete="off"></label>
 <small>Use a short activity name. Leave out personal details.</small>
-<button class="primary" name="action" value="calendar">Save activity</button>
 {{end}}
+<label class="follow"><input type="checkbox" name="follow" value="on"> Follow changes</label>
+<button class="primary" name="action" value="calendar">{{if .AllDay}}Save as day off{{else}}Save activity{{end}}</button>
 </form>
 </details>
 </article>

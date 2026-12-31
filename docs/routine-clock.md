@@ -55,7 +55,7 @@ Generate a fresh random credential of at least 32 bytes in a local secret manage
 | routine_template | Supply expected planner revision, action save or delete and name. Include ordered steps with name and minutes for save. |
 | routine_schedule | Supply expected planner revision, action and index. Append with -1. For a weekly save include template, mask and end_minute. Monday to Friday uses 31. For a day off use date and an explicit empty template. |
 | routine_calendar | List the fictional preview candidates and saved copies. |
-| routine_import | Use expected, key and action. For save include start_ms, end_ms and a label for a timed activity. Delete uses just the key and expected revision. |
+| routine_import | Supply expected and action. Save needs key, start_ms, end_ms and a label for timed activities. Set follow only with parent consent. Freeze and delete need the key. Refresh checks all followed events without a key. |
 | routine_school | Supply expected planner revision to verify both AISHK calendars and import school closures. Set skip_school on weekly rules independently of skip_holidays. |
 | routine_holidays | Supply expected planner revision to refresh the public 1823 list. This makes an external request. |
 
@@ -71,15 +71,19 @@ The service reads the plan and live journal together. The active step and any qu
 
 Open **Calendar** from the weekly planner. The disposable demo always uses fictional events, even when the machine has Google settings. Try the swimming lesson and choose a short display name. Check the weekly planner, then remove the saved copy. All-day events can mark days off. Removing a copy leaves the source event unchanged.
 
-The service saves only selected occurrences as fixed copies. It rechecks each selection before saving. If the time changes later, review and import the occurrence again. If it is cancelled, remove the saved copy. A parent exception can override the affected interval. A selected timed activity can run on an imported day off. Overlapping selections of the same kind are rejected. A running step is protected. The calendar page lists saved copies even when the source is unavailable.
+The service rechecks your selection before saving a fixed copy by default. Choose to follow an occurrence to accept time changes and explicit cancellations. Stop following to keep its current times. The parent label stays the same when an event moves.
+
+Use **Refresh followed events** in the demo. The private service also checks every 15 minutes while any followed occurrence has time left. Its last automatic result is shown until restart. If an occurrence disappears, falls outside the import window or switches between timed and all-day, review it. The service keeps the whole batch unchanged. Freeze or remove the affected copy to unblock the others. Expired copies stay in the planner until removed.
+
+A parent exception can override the affected interval. A selected timed activity can run on an imported day off. Overlapping selections of the same kind are rejected. A running step is protected. The calendar page lists saved copies even when the source is unavailable.
 
 ### Private service configuration
 
 Only configure the persistent service on the trusted host described above. Both allowed parents can see the source titles on the calendar page. Choose a calendar they may both read.
 
 - Supply `ROUTINE_GOOGLE_CALENDAR_ID` and `ROUTINE_GOOGLE_ACCESS_TOKEN` as private server settings. Omitting either disables new Google imports. Keep credentials out of the repository, browser and logs.
-- Use a short-lived OAuth token with the [read-only events scope](https://developers.google.com/workspace/calendar/api/auth). The service makes [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) requests only when the parent browses or verifies selections. There is no token renewal or interactive sign-in in this preview. When access expires, supply a fresh token and restart the private process.
+- Use a short-lived OAuth token with the [read-only events scope](https://developers.google.com/workspace/calendar/api/auth). The service makes [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) requests for browsing, selection and refresh. There is no token renewal or interactive sign-in in this preview. When access expires, supply a fresh token and restart the private process.
 - The list covers today and six more Hong Kong dates. It requests individual occurrences, keeps confirmed events on whole-minute boundaries and limits each event to 31 days. A date-only end excludes the return day. Each fetch allows eight pages of 250 results, one MiB per page and six seconds in total. Oversized or incomplete reads fail without replacing saved data.
-- The planner keeps up to 128 selections. The journal retains previous versions after removal. A stored selection contains a calendar-scoped key, times, kind and chosen label. The display receives the resolved times and chosen label. A label can still disclose information if the parent enters it.
+- The planner keeps up to 128 selections. The journal retains previous versions after removal. A stored selection contains a calendar-scoped key, times, kind, follow preference and chosen label. The display receives the resolved times and chosen label. A label can still disclose information if the parent enters it.
 
 The Google adapter has been tested with simulated replies. No live account or NAS deployment was used.

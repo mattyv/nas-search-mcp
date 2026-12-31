@@ -19,10 +19,11 @@ import (
 )
 
 // Event preserves Google's exclusive end and omits the original calendar and event IDs.
+// A cancellation carries only the scoped key and Cancelled flag.
 type Event struct {
-	Key, Title string
-	Start, End time.Time
-	AllDay     bool
+	Key, Title        string
+	Start, End        time.Time
+	AllDay, Cancelled bool
 }
 
 // List uses a read-only OAuth access token and returns all pages or no events.
@@ -63,7 +64,7 @@ func list(ctx context.Context, token, calendar string, from, until time.Time, tr
 			return nil, err
 		}
 		for _, item := range page.Items {
-			if item.Status != "confirmed" {
+			if item.Status != "confirmed" && item.Status != "cancelled" {
 				continue
 			}
 			event, err := item.decode(calendar, zone)
@@ -99,7 +100,7 @@ func validRequest(token, calendar string, from, until time.Time, zone *time.Loca
 
 func parameters(from, until time.Time) url.Values {
 	return url.Values{
-		"singleEvents": {"true"}, "orderBy": {"startTime"},
+		"singleEvents": {"true"}, "showDeleted": {"true"}, "orderBy": {"startTime"},
 		"timeMin": {from.Format(time.RFC3339)}, "timeMax": {until.Format(time.RFC3339)},
 		"timeZone": {hkZone}, "fields": {fields}, "maxResults": {strconv.Itoa(pageSize)},
 	}
@@ -146,14 +147,20 @@ func fetch(ctx context.Context, client *http.Client, token, calendar string, que
 }
 
 func (item wireEvent) decode(calendar string, zone *time.Location) (Event, error) {
-	start, day, startErr := item.Start.parse(zone)
-	end, endDay, endErr := item.End.parse(zone)
-	if startErr != nil || endErr != nil || day != endDay || !end.After(start) ||
-		strings.TrimSpace(item.ID) == "" || strings.ContainsRune(item.ID, '\x00') {
+	if strings.TrimSpace(item.ID) == "" || strings.ContainsRune(item.ID, '\x00') {
 		return Event{}, errPage
 	}
-	key := sha256.Sum256([]byte(calendar + "\x00" + item.ID))
-	return Event{Key: hex.EncodeToString(key[:]), Title: item.Summary, Start: start, End: end, AllDay: day}, nil
+	digest := sha256.Sum256([]byte(calendar + "\x00" + item.ID))
+	key := hex.EncodeToString(digest[:])
+	if item.Status == "cancelled" {
+		return Event{Key: key, Cancelled: true}, nil
+	}
+	start, day, startErr := item.Start.parse(zone)
+	end, endDay, endErr := item.End.parse(zone)
+	if startErr != nil || endErr != nil || day != endDay || !end.After(start) {
+		return Event{}, errPage
+	}
+	return Event{Key: key, Title: item.Summary, Start: start, End: end, AllDay: day}, nil
 }
 
 func (v eventTime) parse(zone *time.Location) (time.Time, bool, error) {

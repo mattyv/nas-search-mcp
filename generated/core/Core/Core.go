@@ -1134,6 +1134,24 @@ func (_static *CompanionStruct_Default___) CalendarSlice(start _dafny.Int, end _
 	}
 	return from, to
 }
+func (_static *CompanionStruct_Default___) CalendarTracked(follow bool, end _dafny.Int, now _dafny.Int) bool {
+	return (follow) && ((now).Cmp(end) < 0)
+}
+func (_static *CompanionStruct_Default___) CalendarUpdate(follow bool, live bool, found bool, cancelled bool, sameKind bool, sameTimes bool, eligible bool) _dafny.Sequence {
+	if (!(follow)) || (!(live)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("keep")
+	} else if !(found) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("review")
+	} else if cancelled {
+		return _dafny.UnicodeSeqOfUtf8Bytes("remove")
+	} else if (!(sameKind)) || (!(eligible)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("review")
+	} else if sameTimes {
+		return _dafny.UnicodeSeqOfUtf8Bytes("keep")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("move")
+	}
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }

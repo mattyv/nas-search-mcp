@@ -23,6 +23,9 @@ func (s *Store) Calendar(ctx context.Context) (Calendar, error) {
 		return Calendar{}, err
 	}
 	page := Calendar{Revision: p.Revision, Demo: s.demoCalendar, Enabled: s.calendarSource != nil, Saved: p.Imports}
+	if check := s.lastCalendarCheck.Load(); check != nil {
+		page.LastCheck = *check
+	}
 	if page.Enabled {
 		page.Events, err = s.candidates(ctx)
 	}
@@ -39,7 +42,7 @@ func (s *Store) candidates(ctx context.Context) ([]CalendarEvent, error) {
 	}
 	var selected []CalendarEvent
 	for _, event := range entries {
-		if policy.CalendarCandidate(event.Start, event.End, now, until.UnixMilli(), event.AllDay) {
+		if !event.Cancelled && policy.CalendarCandidate(event.Start, event.End, now, until.UnixMilli(), event.AllDay) {
 			selected = append(selected, event)
 		}
 	}
@@ -65,6 +68,7 @@ func (s *Store) selection(ctx context.Context, input CalendarEvent) (CalendarEve
 		}
 		event.Title = ""
 		event.Label = input.Label
+		event.Follow = input.Follow
 		return event, ""
 	}
 	return CalendarEvent{}, "stale"
@@ -78,6 +82,11 @@ func (p *planner) editImport(c PlanChange) bool {
 			return false
 		}
 		p.Imports = slices.Delete(p.Imports, i, i+1)
+	case c.Action == "freeze-calendar":
+		if i < 0 || !p.Imports[i].Follow {
+			return false
+		}
+		p.Imports[i].Follow = false
 	case i >= 0:
 		p.Imports[i] = c.Event
 	default:

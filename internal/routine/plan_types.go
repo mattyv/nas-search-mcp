@@ -46,13 +46,14 @@ type PlanChange struct {
 }
 
 type Calendar struct {
+	LastCheck     string
 	Revision      int64
 	Demo, Enabled bool
 	Events, Saved []CalendarEvent
 }
 
 type CalendarEvent struct {
-	Key, Title, Label string
-	Start, End        int64
-	AllDay            bool
+	Key, Title, Label         string
+	Start, End                int64
+	AllDay, Follow, Cancelled bool
 }
