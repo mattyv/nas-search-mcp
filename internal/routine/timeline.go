@@ -53,6 +53,7 @@ func (p planner) day(date time.Time) (Day, bool) {
 func (p planner) expand(weekday int, date string) (Day, bool) {
 	d := Day{Date: date, Holiday: p.Holidays[date], SchoolBreak: p.SchoolBreaks[date]}
 	var t timeline
+	p.addImports(&t, date)
 	for _, rule := range p.Rules {
 		priority := policy.Weekday
 		if rule.Date != "" {

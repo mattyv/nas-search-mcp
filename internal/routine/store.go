@@ -20,10 +20,12 @@ import (
 )
 
 type Store struct {
-	fetchSchool   func(context.Context) (map[string]string, error)
-	fetchHolidays func(context.Context) (map[string]string, error)
-	db            *sql.DB
-	now           func() time.Time
+	calendarSource CalendarSource
+	demoCalendar   bool
+	fetchSchool    func(context.Context) (map[string]string, error)
+	fetchHolidays  func(context.Context) (map[string]string, error)
+	db             *sql.DB
+	now            func() time.Time
 }
 type snapshot struct {
 	Scheduled bool

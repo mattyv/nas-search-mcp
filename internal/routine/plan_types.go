@@ -37,9 +37,22 @@ type Slot struct {
 	Start, End int
 }
 type PlanChange struct {
+	Event         CalendarEvent
 	Expected      int64
 	Actor, Action string
 	Template      Template
 	Rule          Rule
 	Index         int
+}
+
+type Calendar struct {
+	Revision      int64
+	Demo, Enabled bool
+	Events, Saved []CalendarEvent
+}
+
+type CalendarEvent struct {
+	Key, Title, Label string
+	Start, End        int64
+	AllDay            bool
 }

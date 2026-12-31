@@ -29,10 +29,11 @@ type Service interface {
 }
 
 type server struct {
-	service Service
-	plans   plannerService
-	origin  string
-	parents []string
+	service  Service
+	plans    plannerService
+	calendar CalendarService
+	origin   string
+	parents  []string
 }
 
 func New(service Service, origin string, parents []string) (http.Handler, error) {
@@ -45,7 +46,8 @@ func New(service Service, origin string, parents []string) (http.Handler, error)
 		}
 	}
 	plans, _ := service.(plannerService)
-	return &server{service: service, plans: plans, origin: origin, parents: append([]string(nil), parents...)}, nil
+	calendar, _ := service.(CalendarService)
+	return &server{service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -60,12 +62,17 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	planning := r.URL.Path == plannerPath && s.plans != nil
-	if r.URL.Path != "/" && !planning {
+	calendar := r.URL.Path == calendarPath && s.calendar != nil
+	if r.URL.Path != "/" && !planning && !calendar {
 		http.NotFound(w, r)
 		return
 	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
+		if calendar {
+			s.showCalendar(w, r, 200, "")
+			return
+		}
 		if planning {
 			s.showPlanner(w, r, 200, "")
 			return
@@ -78,6 +85,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.render(w, 200, page{State: state})
 	case http.MethodPost:
 		if !s.readForm(w, r) {
+			return
+		}
+		if calendar {
+			s.editCalendar(w, r, actor)
 			return
 		}
 		if planning {

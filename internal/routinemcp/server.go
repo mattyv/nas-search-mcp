@@ -28,6 +28,7 @@ func Demo(store *routine.Store, token string) http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: "routine-clock-demo", Version: "1"}, nil)
 	registerTimers(server, store)
 	registerPlanner(server, store, actor)
+	registerCalendar(server, store)
 
 	transport := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

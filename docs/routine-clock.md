@@ -37,7 +37,7 @@ Use **Refresh holidays** to import public dates from 1823. Only schedules with h
 
 The school list uses general student dates for 2026 and 2027. The 216 dates include weekends within breaks. In January 2027 the general return is on the 25th. Reception and Prep have orientation on the 26th and start classes on the 27th. Add date exceptions to adjust individual starts. No pupil information is stored by the importer.
 
-Refresh is manual. Both links and PDF digests must match the reviewed versions. If the school revises a file or removes a link, the last saved dates stay in place. Check the school's current page and use date exceptions until the new calendar is reviewed. No dates are extrapolated into 2028. Personal calendars remain disconnected.
+Refresh is manual. Both links and PDF digests must match the reviewed versions. If the school revises a file or removes a link, the last saved dates stay in place. Check the school's current page and use date exceptions until the new calendar is reviewed. No dates are extrapolated into 2028. The demo uses fictional personal events.
 
 The demo database disappears when the process stops. The debug display receives resolved steps while connected. It can continue through the cached week without calculating recurrence locally.
 
@@ -54,13 +54,32 @@ Generate a fresh random credential of at least 32 bytes in a local secret manage
 | routine_week | Read seven local days, templates, rule indices, holiday count and the separate planner revision. |
 | routine_template | Supply expected planner revision, action save or delete and name. Include ordered steps with name and minutes for save. |
 | routine_schedule | Supply expected planner revision, action and index. Append with -1. For a weekly save include template, mask and end_minute. Monday to Friday uses 31. For a day off use date and an explicit empty template. |
+| routine_calendar | List the fictional preview candidates and saved copies. |
+| routine_import | Use expected, key and action. For save include start_ms, end_ms and a label for a timed activity. Delete uses just the key and expected revision. |
 | routine_school | Supply expected planner revision to verify both AISHK calendars and import school closures. Set skip_school on weekly rules independently of skip_holidays. |
 | routine_holidays | Supply expected planner revision to refresh the public 1823 list. This makes an external request. |
 
-On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all seven demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.
+On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all nine demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.
 
 ## Disconnected display preview
 
 The loopback demo serves `GET /v1/offline` to its display client. One response contains the current state, preview instance, live and planner revisions, and ordered activity intervals through the end of the seventh Hong Kong calendar date including today. Empty gaps are idle. The response omits initiators, command IDs and template names. The public demo token must never be used for real household data.
 
 The service reads the plan and live journal together. The active step and any queued commands run first. The original schedule resumes where the queue finishes. The debug tablet retains one snapshot per preview port across app restarts on the same boot. After a reboot, reopening the app can restore an unexpired week if automatic time is enabled and the new boot began at or after the saved server observation. If those checks fail, reconnect to refresh the schedule. Android automatic time is an assumption about clock accuracy. It cannot establish the true time while offline. This route is disabled in the persistent service.
+
+## Selected Google Calendar events
+
+Open **Calendar** from the weekly planner. The disposable demo always uses fictional events, even when the machine has Google settings. Try the swimming lesson and choose a short display name. Check the weekly planner, then remove the saved copy. All-day events can mark days off. Removing a copy leaves the source event unchanged.
+
+The service saves only selected occurrences as fixed copies. It rechecks each selection before saving. If the time changes later, review and import the occurrence again. If it is cancelled, remove the saved copy. A parent exception can override the affected interval. A selected timed activity can run on an imported day off. Overlapping selections of the same kind are rejected. A running step is protected. The calendar page lists saved copies even when the source is unavailable.
+
+### Private service configuration
+
+Only configure the persistent service on the trusted host described above. Both allowed parents can see the source titles on the calendar page. Choose a calendar they may both read.
+
+- Supply `ROUTINE_GOOGLE_CALENDAR_ID` and `ROUTINE_GOOGLE_ACCESS_TOKEN` as private server settings. Omitting either disables new Google imports. Keep credentials out of the repository, browser and logs.
+- Use a short-lived OAuth token with the [read-only events scope](https://developers.google.com/workspace/calendar/api/auth). The service makes [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) requests only when the parent browses or verifies selections. There is no token renewal or interactive sign-in in this preview. When access expires, supply a fresh token and restart the private process.
+- The list covers today and six more Hong Kong dates. It requests individual occurrences, keeps confirmed events on whole-minute boundaries and limits each event to 31 days. A date-only end excludes the return day. Each fetch allows eight pages of 250 results, one MiB per page and six seconds in total. Oversized or incomplete reads fail without replacing saved data.
+- The planner keeps up to 128 selections. The journal retains previous versions after removal. A stored selection contains a calendar-scoped key, times, kind and chosen label. The display receives the resolved times and chosen label. A label can still disclose information if the parent enters it.
+
+The Google adapter has been tested with simulated replies. No live account or NAS deployment was used.

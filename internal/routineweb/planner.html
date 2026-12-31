@@ -115,7 +115,7 @@ fieldset{border:0}
 <body>
 <main>
 <header><div><p>Routine Clock</p><h1>Weekly planner</h1></div><a href="/">Live clock</a></header>
-<nav aria-label="Planner sections"><a href="#templates">Templates</a><a href="#schedules">Schedules</a><a href="#exceptions">Exceptions</a><a href="#holidays">Holidays</a><a href="#school">School breaks</a></nav>
+<nav aria-label="Planner sections"><a href="#templates">Templates</a><a href="#schedules">Schedules</a><a href="#exceptions">Exceptions</a><a href="#holidays">Holidays</a><a href="#school">School breaks</a>{{if .HasCalendar}}<a href="/calendar">Calendar</a>{{end}}</nav>
 {{if .Preview}}<p class="alert">Local preview · Changes stay on this Mac and disappear when the preview stops.</p>{{end}}
 {{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
 <section>

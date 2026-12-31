@@ -12,6 +12,11 @@ module RoutineSchedule {
   const SpecificDate := 6
   const Intervention := 7
 
+  function CalendarPriority(allDay: bool): (priority: int)
+    ensures Weekday < priority < SpecificDate
+    ensures priority == (if allDay then SchoolHoliday else CustomWeek)
+  { if allDay then SchoolHoliday else CustomWeek }
+
   predicate Covers(e: Entry, t: int) {
     e.begin <= t < e.finish
   }

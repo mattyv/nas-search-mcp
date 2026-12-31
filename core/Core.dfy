@@ -1545,4 +1545,48 @@ module Core {
     ensures result == "active" <==> current && scheduled && !same
     ensures result == "apply" <==> !current || (scheduled && same)
   { if !current then "apply" else if !scheduled then "manual" else if !same then "active" else "apply" }
+
+  const CalendarMinuteMs := 60000
+  const CalendarDayMs := 1440 * CalendarMinuteMs
+  const HongKongOffsetMs := 8 * 60 * CalendarMinuteMs
+
+  predicate HongKongMidnight(instant: int) {
+    (instant + HongKongOffsetMs) % CalendarDayMs == 0
+  }
+
+  predicate CalendarInterval(start: int, end: int) {
+    0 <= start < end && start % CalendarMinuteMs == 0 && end % CalendarMinuteMs == 0
+  }
+
+  predicate CalendarCandidate(start: int, end: int, now: int, until: int, allDay: bool)
+    ensures CalendarCandidate(start,end,now,until,allDay) <==>
+      0 <= start < end && 0 <= now < until && start < until && now < end &&
+      end - start <= 31 * CalendarDayMs &&
+      start % CalendarMinuteMs == 0 && end % CalendarMinuteMs == 0 &&
+      (!allDay || (HongKongMidnight(start) && HongKongMidnight(end)))
+  {
+    CalendarInterval(start,end) && 0 <= now < until && start < until && now < end &&
+    end - start <= 31 * CalendarDayMs &&
+    (!allDay || (HongKongMidnight(start) && HongKongMidnight(end)))
+  }
+
+  predicate IntersectsDay(start: int, end: int, day: int) {
+    CalendarInterval(start,end) && day >= 0 && day % CalendarMinuteMs == 0 &&
+    start < day + CalendarDayMs && day < end
+  }
+
+  method CalendarSlice(start: int, end: int, day: int) returns (from: int, to: int)
+    ensures !IntersectsDay(start,end,day) ==> from == 0 && to == 0
+    ensures IntersectsDay(start,end,day) ==> 0 <= from < to <= 1440
+    ensures IntersectsDay(start,end,day) ==>
+      day + from * CalendarMinuteMs == (if start < day then day else start) &&
+      day + to * CalendarMinuteMs == (if end > day + CalendarDayMs then day + CalendarDayMs else end)
+  {
+    if !IntersectsDay(start,end,day) {
+      from, to := 0, 0;
+    } else {
+      from := if start <= day then 0 else (start - day) / CalendarMinuteMs;
+      to := if end >= day + CalendarDayMs then 1440 else (end - day) / CalendarMinuteMs;
+    }
+  }
 }

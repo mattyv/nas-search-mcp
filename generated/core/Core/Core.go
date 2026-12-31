@@ -1096,6 +1096,44 @@ func (_static *CompanionStruct_Default___) PlanActivation(current bool, schedule
 		return _dafny.UnicodeSeqOfUtf8Bytes("apply")
 	}
 }
+func (_static *CompanionStruct_Default___) HongKongMidnight(instant _dafny.Int) bool {
+	return (((instant).Plus(Companion_Default___.HongKongOffsetMs())).Modulo(Companion_Default___.CalendarDayMs())).Sign() == 0
+}
+func (_static *CompanionStruct_Default___) CalendarInterval(start _dafny.Int, end _dafny.Int) bool {
+	return ((((start).Sign() != -1) && ((start).Cmp(end) < 0)) && (((start).Modulo(Companion_Default___.CalendarMinuteMs())).Sign() == 0)) && (((end).Modulo(Companion_Default___.CalendarMinuteMs())).Sign() == 0)
+}
+func (_static *CompanionStruct_Default___) CalendarCandidate(start _dafny.Int, end _dafny.Int, now _dafny.Int, until _dafny.Int, allDay bool) bool {
+	return (((((Companion_Default___.CalendarInterval(start, end)) && (((now).Sign() != -1) && ((now).Cmp(until) < 0))) && ((start).Cmp(until) < 0)) && ((now).Cmp(end) < 0)) && (((end).Minus(start)).Cmp((_dafny.IntOfInt64(31)).Times(Companion_Default___.CalendarDayMs())) <= 0)) && ((!(allDay)) || ((Companion_Default___.HongKongMidnight(start)) && (Companion_Default___.HongKongMidnight(end))))
+}
+func (_static *CompanionStruct_Default___) IntersectsDay(start _dafny.Int, end _dafny.Int, day _dafny.Int) bool {
+	return ((((Companion_Default___.CalendarInterval(start, end)) && ((day).Sign() != -1)) && (((day).Modulo(Companion_Default___.CalendarMinuteMs())).Sign() == 0)) && ((start).Cmp((day).Plus(Companion_Default___.CalendarDayMs())) < 0)) && ((day).Cmp(end) < 0)
+}
+func (_static *CompanionStruct_Default___) CalendarSlice(start _dafny.Int, end _dafny.Int, day _dafny.Int) (_dafny.Int, _dafny.Int) {
+	var from _dafny.Int = _dafny.Zero
+	_ = from
+	var to _dafny.Int = _dafny.Zero
+	_ = to
+	if !(Companion_Default___.IntersectsDay(start, end, day)) {
+		var _rhs0 _dafny.Int = _dafny.Zero
+		_ = _rhs0
+		var _rhs1 _dafny.Int = _dafny.Zero
+		_ = _rhs1
+		from = _rhs0
+		to = _rhs1
+	} else {
+		if (start).Cmp(day) <= 0 {
+			from = _dafny.Zero
+		} else {
+			from = ((start).Minus(day)).DivBy(Companion_Default___.CalendarMinuteMs())
+		}
+		if (end).Cmp((day).Plus(Companion_Default___.CalendarDayMs())) >= 0 {
+			to = _dafny.IntOfInt64(1440)
+		} else {
+			to = ((end).Minus(day)).DivBy(Companion_Default___.CalendarMinuteMs())
+		}
+	}
+	return from, to
+}
 func (_static *CompanionStruct_Default___) InlineTypes() _dafny.Set {
 	return _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("application/pdf"), _dafny.UnicodeSeqOfUtf8Bytes("image/jpeg"), _dafny.UnicodeSeqOfUtf8Bytes("image/png"), _dafny.UnicodeSeqOfUtf8Bytes("image/gif"), _dafny.UnicodeSeqOfUtf8Bytes("image/webp"), _dafny.UnicodeSeqOfUtf8Bytes("text/plain"))
 }
@@ -1134,6 +1172,15 @@ func (_static *CompanionStruct_Default___) VacuumWorkingStates() _dafny.Sequence
 }
 func (_static *CompanionStruct_Default___) VacuumDoneStates() _dafny.Sequence {
 	return _dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("charging"), _dafny.UnicodeSeqOfUtf8Bytes("charging_completed"), _dafny.UnicodeSeqOfUtf8Bytes("idle"), _dafny.UnicodeSeqOfUtf8Bytes("drying"), _dafny.UnicodeSeqOfUtf8Bytes("sleeping"))
+}
+func (_static *CompanionStruct_Default___) CalendarMinuteMs() _dafny.Int {
+	return _dafny.IntOfInt64(60000)
+}
+func (_static *CompanionStruct_Default___) CalendarDayMs() _dafny.Int {
+	return (_dafny.IntOfInt64(1440)).Times(Companion_Default___.CalendarMinuteMs())
+}
+func (_static *CompanionStruct_Default___) HongKongOffsetMs() _dafny.Int {
+	return ((_dafny.IntOfInt64(8)).Times(_dafny.IntOfInt64(60))).Times(Companion_Default___.CalendarMinuteMs())
 }
 
 // End of class Default__

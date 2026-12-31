@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mattyv/nas-search-mcp/internal/googleevents"
 	"github.com/mattyv/nas-search-mcp/internal/routine"
 	"github.com/mattyv/nas-search-mcp/internal/routinecommand"
 	"github.com/mattyv/nas-search-mcp/internal/routinedisplay"
@@ -89,6 +90,7 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	if err != nil {
 		return nil, nil, err
 	}
+	configureCalendar(store, false, googleevents.List)
 	h, err := parentRoutes(store, origin, parents, token)
 	if err != nil {
 		store.Close()
@@ -133,6 +135,7 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	cleanup := func() { store.Close(); os.RemoveAll(dir) }
+	configureCalendar(store, true, googleevents.List)
 	h, err := parentRoutes(store, origin, []string{actor}, displayToken)
 	if err != nil {
 		cleanup()

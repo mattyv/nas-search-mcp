@@ -21,6 +21,7 @@ const plannerSchema = `CREATE TABLE IF NOT EXISTS routine_plans (
  document BLOB NOT NULL)`
 
 type planner struct {
+	Imports      []CalendarEvent
 	Revision     int64
 	Templates    []Template
 	Rules        []Rule
@@ -43,6 +44,13 @@ func (s *Store) ChangePlan(ctx context.Context, c PlanChange) (string, error) {
 		return "invalid", nil
 	}
 	// Never hold the household's only writer while waiting for a remote calendar.
+	if c.Action == "calendar" {
+		event, status := s.selection(ctx, c.Event)
+		if status != "" {
+			return status, nil
+		}
+		c.Event = event
+	}
 	var holidays map[string]string
 	var fetch func(context.Context) (map[string]string, error)
 	switch c.Action {
@@ -71,6 +79,9 @@ func (s *Store) ChangePlan(ctx context.Context, c PlanChange) (string, error) {
 		return "stale", nil
 	}
 	now := s.now().UnixMilli()
+	if c.Action == "calendar" && !policy.CalendarCandidate(c.Event.Start, c.Event.End, now, hongKongDay(now).AddDate(0, 0, 7).UnixMilli(), c.Event.AllDay) {
+		return "stale", nil
+	}
 	h, err := load(ctx, tx, now)
 	if err != nil {
 		return "", err
@@ -134,6 +145,8 @@ func (p planner) template(name string) (Template, bool) {
 }
 func (p *planner) edit(c PlanChange, holidays map[string]string) bool {
 	switch c.Action {
+	case "calendar", "delete-calendar":
+		return p.editImport(c)
 	case "template":
 		i := p.templateIndex(c.Template.Name)
 		if i < 0 {
@@ -172,7 +185,7 @@ func (p *planner) edit(c PlanChange, holidays map[string]string) bool {
 
 func planName(name string) bool { return field(name, 192) && utf8.RuneCountInString(name) <= 48 }
 func (p planner) valid() bool {
-	if len(p.Templates) > 32 || len(p.Rules) > 128 {
+	if len(p.Templates) > 32 || len(p.Rules) > 128 || !p.validImports() {
 		return false
 	}
 	for _, t := range p.Templates {

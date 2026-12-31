@@ -52,6 +52,13 @@ func (_this *Default__) ParentTraits_() []*_dafny.TraitID {
 
 var _ _dafny.TraitOffspring = &Default__{}
 
+func (_static *CompanionStruct_Default___) CalendarPriority(allDay bool) _dafny.Int {
+	if allDay {
+		return Companion_Default___.SchoolHoliday()
+	} else {
+		return Companion_Default___.CustomWeek()
+	}
+}
 func (_static *CompanionStruct_Default___) Covers(e Entry, t _dafny.Int) bool {
 	return (((e).Dtor_begin()).Cmp(t) <= 0) && ((t).Cmp((e).Dtor_finish()) < 0)
 }
@@ -155,6 +162,15 @@ func (_static *CompanionStruct_Default___) Until(entries _dafny.Sequence, t _daf
 func (_static *CompanionStruct_Default___) Weekday() _dafny.Int {
 	return _dafny.One
 }
+func (_static *CompanionStruct_Default___) SpecificDate() _dafny.Int {
+	return _dafny.IntOfInt64(6)
+}
+func (_static *CompanionStruct_Default___) SchoolHoliday() _dafny.Int {
+	return _dafny.IntOfInt64(4)
+}
+func (_static *CompanionStruct_Default___) CustomWeek() _dafny.Int {
+	return _dafny.IntOfInt64(5)
+}
 func (_static *CompanionStruct_Default___) Intervention() _dafny.Int {
 	return _dafny.IntOfInt64(7)
 }
@@ -163,15 +179,6 @@ func (_static *CompanionStruct_Default___) Weekend() _dafny.Int {
 }
 func (_static *CompanionStruct_Default___) PublicHoliday() _dafny.Int {
 	return _dafny.IntOfInt64(3)
-}
-func (_static *CompanionStruct_Default___) SchoolHoliday() _dafny.Int {
-	return _dafny.IntOfInt64(4)
-}
-func (_static *CompanionStruct_Default___) CustomWeek() _dafny.Int {
-	return _dafny.IntOfInt64(5)
-}
-func (_static *CompanionStruct_Default___) SpecificDate() _dafny.Int {
-	return _dafny.IntOfInt64(6)
 }
 
 // End of class Default__

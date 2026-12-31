@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1010">
+<title>Calendar · Routine Clock</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c1010;color:#f3f6f5;color-scheme:dark;font:1rem/1.5 system-ui,sans-serif;margin:0;--mint:#87dfcb;--muted:#afbfbb;--line:#303b38}
+main{max-width:42rem;margin:auto;padding:1.5rem 1rem 4rem;overflow-wrap:anywhere}
+header{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:1.4rem}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.6rem,6vw,2rem);letter-spacing:-.045em}
+h2{font-size:1.27rem;letter-spacing:-.025em;margin-bottom:.55rem}
+h3{font-size:1.08rem}
+p,small{color:var(--muted);font-size:.94rem}
+header p{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;color:var(--mint);font-weight:650}
+section{margin-top:1.7rem}
+article{padding:1rem;background:#161f1d;border-radius:1rem;margin-top:.75rem}
+article p{margin:.25rem 0}
+article .range{color:var(--mint);font-variant-numeric:tabular-nums}
+article details{border-top:1px solid var(--line);margin-top:.8rem}
+summary{cursor:pointer;color:var(--mint);font-weight:600;padding:.85rem 0 .1rem}
+form{display:grid;gap:.75rem;margin-top:.8rem}
+label{color:#e4ece9}
+a,input,button{font:inherit;border:0;border-radius:.75rem;min-height:2.85rem;padding:.62rem .9rem}
+button,a{color:var(--mint);background:#233a34;text-decoration:none;text-align:center;cursor:pointer;font-weight:600}
+a{flex-shrink:0}
+input{display:block;color:inherit;background:#0c1010;width:100%;margin:.35rem 0 0;border:1px solid #455653}
+.primary{background:var(--mint);color:#09241e}
+.alert,.remove summary,.remove button{color:#ffc294}
+.alert{margin:.9rem 0}
+:focus-visible{outline:3px solid #ffc58d;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header><div><p>Routine Clock</p><h1>Calendar</h1></div><a href="/planner">Weekly planner</a></header>
+{{if .Demo}}<p class="alert">Local preview · These events are fictional and disappear when the preview stops.</p>{{end}}
+{{if .Notice}}<p class="alert" role="alert">{{.Notice}}</p>{{end}}
+<p>All times use Hong Kong time. Each import saves a fixed copy. Later calendar edits won’t update it. Your date exceptions take priority.</p>
+<section>
+<h2>Saved imports</h2>
+{{range .Saved}}
+<article>
+<h3>{{if .AllDay}}Day off{{else}}{{.Label}}{{end}}</h3>
+<p class="range">{{when .}}</p>
+<details class="remove">
+<summary>Remove from planner</summary>
+<form method="post" action="/calendar">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="key" value="{{.Key}}">
+<p>This removes the saved copy. The original calendar event stays in place.</p>
+<button name="action" value="delete-calendar">Confirm removal</button>
+</form>
+</details>
+</article>
+{{else}}<p>No events saved yet.</p>{{end}}
+</section>
+<section>
+<h2>Choose an event</h2>
+{{if .SourceDown}}
+<p class="alert" role="alert">Calendar source unavailable. You can still remove saved imports.</p>
+{{else if not .Enabled}}
+<p>Calendar import is off. Saved imports remain in the planner.</p>
+{{else}}
+<p>Event titles are visible only here. Choose what the children see, or mark an all-day event as a day off.</p>
+{{range .Events}}
+<article>
+<h3>{{if .Title}}{{.Title}}{{else}}Untitled event{{end}}</h3>
+<p class="range">{{when .}}</p>
+<details>
+<summary>{{if .AllDay}}Review day off{{else}}Choose display name{{end}}</summary>
+<form method="post" action="/calendar">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="start" value="{{.Start}}">
+<input type="hidden" name="end" value="{{.End}}">
+{{if .AllDay}}
+<p>This skips regular routines for the dates shown.</p>
+<button class="primary" name="action" value="calendar">Save as day off</button>
+{{else}}
+<label>Name on the children’s clock<input type="text" name="label" maxlength="48" required autocomplete="off"></label>
+<small>Use a short activity name. Leave out personal details.</small>
+<button class="primary" name="action" value="calendar">Save activity</button>
+{{end}}
+</form>
+</details>
+</article>
+{{else}}<p>No events available to import.</p>{{end}}
+{{end}}
+</section>
+</main>
+</body>
+</html>

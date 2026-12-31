@@ -26,7 +26,7 @@ func (s *server) showPlanner(w http.ResponseWriter, r *http.Request, status int,
 		unavailable(w)
 		return
 	}
-	data := plannerPage{Week: week, Preview: s.origin == PreviewOrigin, Notice: notice}
+	data := plannerPage{Week: week, HasCalendar: s.calendar != nil, Preview: s.origin == PreviewOrigin, Notice: notice}
 	renderPage(w, status, plannerScreen, data)
 }
 
@@ -180,6 +180,7 @@ func weekday(day int) bool {
 }
 
 type plannerPage struct {
+	HasCalendar bool
 	routine.Week
 	Preview bool
 	Notice  string
