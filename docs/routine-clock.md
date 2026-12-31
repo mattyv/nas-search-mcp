@@ -37,7 +37,7 @@ A disposable demo uses public test credentials. Its parent review endpoint is `G
 
 ## Weekly planner
 
-Open `/planner` on the parent origin. Save a named template with up to 12 steps, choose weekdays and enter a departure time. The seven-day view uses Hong Kong time. For example, 15 minutes to dress, 20 for breakfast and two to brush teeth begin at 7:10 for a 7:47 departure. Midnight as a finish means the end of that day.
+Open `/planner` on the parent origin. Save a named template with up to 12 steps, choose weekdays and enter a finish time. The seven-day view uses Hong Kong time. For example, 15 minutes to dress, 20 for breakfast and two to brush teeth begin at 7:10 for a 7:47 departure. Midnight as a finish means the end of that day.
 
 Saving the same template name updates all its uses. Remove schedules before deleting their template. Date exceptions can replace part of a day or mark the entire day off. Overlapping entries at the same priority are rejected. A change that interrupts a running scheduled step must wait until that step ends.
 
@@ -49,9 +49,19 @@ Refresh is manual. Both links and PDF digests must match the reviewed versions. 
 
 The demo database disappears when the process stops. The debug display receives resolved steps while connected. It can continue through the cached week without calculating recurrence locally.
 
+## Live planner through the NAS connector
+
+After upgrading an enrolled NAS, reconnect your NAS connector and review the family clock permission. An existing sign-in cannot read or edit plans. The OAuth connector offers three tools. The private file token and the tablet credentials do not grant connector access.
+
+1. Read `routine_week` for saved templates, rules and the current revision.
+2. Use `routine_template` to save ordered steps. Reusing a name changes all its schedules. Read the week again to get the new revision.
+3. Use `routine_schedule` with index -1 for a new rule. For example, mask 127 and end_minute 1200 finish every day at 8 pm Hong Kong time. Read the week again to confirm the result. Review a stale or conflicting change before trying again.
+
+The installer binds only the dedicated planner socket directory into the search container. It adds no network listener. There is no need to paste the tablet pairing line into a chat.
+
 ## Local MCP preview
 
-The disposable demo can share its temporary SQLite database with a local MCP client. The existing memory service and persistent clock do not expose these tools.
+The disposable demo can share its temporary SQLite database with a local MCP client. Timer controls and calendar imports through MCP remain limited to this demo.
 
 Generate a fresh random credential of at least 32 bytes in a local secret manager. Supply it to the demo process as `ROUTINE_DEMO_MCP_TOKEN`. Start the demo as above and point a local Streamable HTTP client to `/mcp` on its printed loopback origin. Configure the client to send the same secret as a bearer token. Keep it out of URLs and logs. Without a suitable token the route stays disabled. Browser origins are rejected. This setup does not make the service reachable from a hosted assistant.
 

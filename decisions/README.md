@@ -1134,3 +1134,15 @@ Publish a SHA-specific clock tag in the existing package before publishing the m
 - Initial installer cases failed for image validation, configuration and rollback. Hook and workflow examples failed before integration. Setup first lacked its script. A subsequent red check exposed rejection of unrelated Funnel ports. Setup still refuses any occupation of the clock port.
 - Backup tests first lacked the tool. Real WAL and fresh-file restore tests now pass, including refusal to overwrite and invalid schema cleanup. The combined clock, build pin, upgrade and installer pytest selection passed 180 tests and two subtests.
 - The Intel compiler crashed under local emulation. The native ARM image built and ran in a separate local VM. A rehearsal with a local image in place of registry pull exercised the real Docker and HTTP adapters, replacement, backup, restore and a deliberately failed health check. The previous container ID resumed and served the private clock again. Proxy checks used doubles. No production settings or tablet credentials are in the repository.
+
+## D086 — Authorize weekly clock planning through the NAS connector
+
+**Status** Accepted for the private trial. Extends D077 and D085. Live NAS verification is pending.
+
+Parents need recurring schedules through the existing connector. Enrolled installations share a dedicated Unix socket with the OAuth service. The clock alone opens its database. The search container receives a read-only directory mount with no tablet credentials. A fresh connector sign-in discloses schedule access and records consent for that grant family in an additive table. Older grants, browser actions and the private file token cannot call the planner. Approved clients can read the week and edit templates and rules. They cannot use the socket to control active timers or refresh external calendars. Reconnect the connector to grant access. The public URL of the NAS connector stays the same.
+
+Keep the existing planner revision checks, SQLite journal and verified scheduling rules. Authentication, socket permissions and HTML forms are adapter tests outside the proofs. The parent page now labels the end of any routine as its finish time and restores incomplete rows with an explanation.
+
+- Before implementation, the registration test found zero tools, the OAuth test lacked a consent option, and three installer tests failed on missing mounts and a linked directory. The planner regression lost the submitted rows and the view test lacked Finish time.
+- After implementation, the focused Go tests and 25 clock installer tests passed. The socket integration uses real SQLite and an MCP client, checks seven evening occurrences, rejects a stale change and verifies the actor. Denial is tested separately. Installer tests simulate Docker. The listener lifecycle test covers a real local socket.
+- Run scripts/build-core.sh, TMPDIR=/tmp go test -race -tags sqlite_fts5 ./... and python3 -m pytest tests_install/test_clock*.py. The shorter temporary path fits macOS Unix socket limits. Verification and generated core tests passed without generated changes.

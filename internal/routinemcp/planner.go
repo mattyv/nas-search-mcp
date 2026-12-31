@@ -15,15 +15,20 @@ type plannerTools struct {
 
 func registerPlanner(server *mcp.Server, store *routine.Store, actor string) {
 	p := plannerTools{store, actor}
+	registerPlannerCore(server, p.week, p.template, p.schedule)
+	external := true
+	refresh := &mcp.ToolAnnotations{DestructiveHint: &external, OpenWorldHint: &external}
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_holidays", Annotations: refresh, Description: "Refresh Hong Kong public holidays from the official 1823 feed. This replaces imported holidays and preserves parent exceptions."}, p.holidays)
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_school", Annotations: refresh, Description: "Refresh verified 2026 and 2027 Australian International School Hong Kong (AISHK) breaks from https://www.aishk.edu.hk/about-aishk/calendar. If calendars change or cannot be reached, saved dates stay in place. Public holidays are separate. General return is 25 Jan 2027. Use date exceptions for Reception and Prep orientation on 26 Jan and classes from 27 Jan."}, p.school)
+}
+
+func registerPlannerCore(server *mcp.Server, week mcp.ToolHandlerFor[struct{}, weekReply], template mcp.ToolHandlerFor[templateInput, planReply], schedule mcp.ToolHandlerFor[scheduleInput, planReply]) {
 	external, local := true, false
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &local}
 	write := &mcp.ToolAnnotations{DestructiveHint: &external, OpenWorldHint: &local}
-	refresh := &mcp.ToolAnnotations{DestructiveHint: &external, OpenWorldHint: &external}
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_week", Annotations: read, Description: "Read the seven-day Hong Kong planner, saved templates, schedule rules and planner revision. Start and end times are minutes since local midnight. Read again after edits. Never retry a stale change without review."}, p.week)
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_template", Annotations: write, Description: "Save a named template with ordered steps or delete an unused template. Saving an existing name updates every schedule using it."}, p.template)
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_schedule", Annotations: write, Description: "Save a weekly rule or a single date exception, or delete a rule by index. A date exception overrides just the overlapping interval. For a day off supply date and an explicit empty template."}, p.schedule)
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_holidays", Annotations: refresh, Description: "Refresh Hong Kong public holidays from the official 1823 feed. This replaces imported holidays and preserves parent exceptions."}, p.holidays)
-	mcp.AddTool(server, &mcp.Tool{Name: "routine_school", Annotations: refresh, Description: "Refresh verified 2026 and 2027 Australian International School Hong Kong (AISHK) breaks from https://www.aishk.edu.hk/about-aishk/calendar. If calendars change or cannot be reached, saved dates stay in place. Public holidays are separate. General return is 25 Jan 2027. Use date exceptions for Reception and Prep orientation on 26 Jan and classes from 27 Jan."}, p.school)
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_week", Annotations: read, Description: "Read the seven-day Hong Kong planner, saved templates, schedule rules and planner revision. Start and end times are minutes since local midnight. Read again after edits. Never retry a stale change without review."}, week)
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_template", Annotations: write, Description: "Save a named template with ordered steps or delete an unused template. Saving an existing name updates every schedule using it."}, template)
+	mcp.AddTool(server, &mcp.Tool{Name: "routine_schedule", Annotations: write, Description: "Save a weekly rule or a single date exception, or delete a rule by index. A date exception overrides just the overlapping interval. For a day off supply date and an explicit empty template."}, schedule)
 }
 
 type planStep struct {
@@ -42,7 +47,7 @@ type scheduleInput struct {
 	Index      int     `json:"index" jsonschema:"Zero-based rule index from routine_week. Use -1 to append a new rule."`
 	Template   *string `json:"template,omitempty" jsonschema:"Required for save. Existing template name or empty string for a full day off on one date."`
 	Mask       int     `json:"mask,omitempty" jsonschema:"Weekly weekdays as a bit mask. Mon 1, Tue 2, Wed 4, Thu 8, Fri 16, Sat 32, Sun 64. Sum selected values. Omit for a date."`
-	End        int     `json:"end_minute,omitempty" jsonschema:"Departure in minutes after Hong Kong midnight, 1 to 1440 inclusive. Omit for a day off."`
+	End        int     `json:"end_minute,omitempty" jsonschema:"Finish time in minutes after Hong Kong midnight, 1 to 1440 inclusive. Omit for a day off."`
 	Date       string  `json:"date,omitempty" jsonschema:"Hong Kong date YYYY-MM-DD for a single exception instead of mask."`
 	Skip       bool    `json:"skip_holidays,omitempty" jsonschema:"Weekly rules only. Skip imported Hong Kong public holidays."`
 	SkipSchool bool    `json:"skip_school,omitempty" jsonschema:"Weekly rules only. Skip imported AISHK school breaks independently of public holidays. Off by default."`

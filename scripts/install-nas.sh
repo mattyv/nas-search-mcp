@@ -344,14 +344,24 @@ if [ -f "$install_dir/compose.yaml" ]; then
     previous_compose=$install_dir/compose.yaml.previous
     cp "$install_dir/compose.yaml" "$previous_compose"
 fi
-awk -v image="$image" -v bind="$bind" -v uploads="$upload_enabled" -v indexed="$upload_indexed" -v photos_socket_dir="$synology_path" '
+planner_ipc=
+clock_dir="$install_dir/routine-clock"
+if [ -f "$clock_dir/clock.env" ]; then
+    planner_ipc="$clock_dir/planner-ipc"
+    [ ! -L "$clock_dir" ] && [ ! -L "$planner_ipc" ] || fail 'Refusing linked clock directory'
+    [ -d "$planner_ipc" ] || mkdir "$planner_ipc"
+    chown "65532:$gid" "$planner_ipc"
+    chmod 2750 "$planner_ipc"
+fi
+awk -v planner="$planner_ipc" -v image="$image" -v bind="$bind" -v uploads="$upload_enabled" -v indexed="$upload_indexed" -v photos_socket_dir="$synology_path" '
     /^  [A-Za-z0-9_-]+:/ {service=$1; sub(/:$/, "", service)}
     /NAS_BIND_IP.*8080:8080/ {print "      - \"" bind ":8080:8080\""; if (bind != "127.0.0.1" && bind != "0.0.0.0") print "      - \"127.0.0.1:8080:8080\""; next}
     /^[ ]*build:/ {next}
     /^[ ]*image:/ {print "    image: " image; next}
     /^[ ]*cpus:/ {next}
     /^[ ]*pids_limit:/ {next}
-    /^    volumes:/ {print; if (service == "nas-search" && photos_socket_dir != "") print "      - \"" photos_socket_dir ":/synology-photos:ro\""; next}
+    /^    environment:/ && service == "nas-search" && planner != "" {print; print "      NAS_CLOCK_PLANNER_SOCKET: /planner-ipc/clock.sock"; next}
+    /^    volumes:/ {print; if (service == "nas-search" && planner != "") print "      - \"" planner ":/planner-ipc:ro\""; if (service == "nas-search" && photos_socket_dir != "") print "      - \"" photos_socket_dir ":/synology-photos:ro\""; next}
     {print; if (uploads == "true" && indexed != "true" && /:\/data"$/) print "      - \"${NAS_UPLOAD_PATH}:/uploads:rw\""}
 ' "$project_dir/compose.yaml" > "$install_dir/compose.yaml.tmp"
 mv "$install_dir/compose.yaml.tmp" "$install_dir/compose.yaml"

@@ -132,6 +132,15 @@ class Clock:
             self.resume()
             raise
 
+    def planner_mount(self):
+        directory = self.root / "planner-ipc"
+        if directory.is_symlink():
+            raise ValueError("Refusing linked planner directory")
+        if not directory.is_dir():
+            return []
+        return ["--mount", "type=bind,src=" + str(directory) + ",dst=/planner-ipc",
+                "-e", "ROUTINE_PLANNER_SOCKET=/planner-ipc/clock.sock"]
+
     def start(self):
         self.candidate = docker(
             "create", "--name", NAME, "--label", LABEL + "=" + str(self.root),
@@ -143,7 +152,7 @@ class Clock:
             "-e", "ROUTINE_DB=/clock/routine.sqlite3", "-e", "ROUTINE_TABLETS_FILE=/run/clock/tablets",
             "--mount", "type=bind,src=" + str(self.data) + ",dst=/clock",
             "--mount", "type=bind,src=" + str(self.tablets) + ",dst=/run/clock/tablets,readonly",
-            self.image)
+            *self.planner_mount(), self.image)
         docker("start", self.candidate)
 
     def health(self):
@@ -160,6 +169,8 @@ class Clock:
         if docker("inspect", "-f", "{{.State.Running}}", self.candidate) != "true":
             return False
         if response("/", {})[0] != 403:
+            return False
+        if self.planner_mount() and not (self.root / "planner-ipc/clock.sock").is_socket():
             return False
         actor = self.config["ROUTINE_PARENTS"].split(",")[0]
         if response("/", {"Tailscale-User-Login": actor})[0] != 200:

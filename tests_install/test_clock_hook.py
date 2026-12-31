@@ -42,3 +42,23 @@ def test_clock_failure_warns_without_failing_search_or_rolling_back(tmp_path):
     assert 'clock' in result.stderr.lower() and 'search' in result.stderr.lower()
     assert (tmp_path / 'install' / 'current-image').read_text().strip() == args[3]
     assert log.read_text().count('up -d --no-build') == 1
+
+
+def test_enrolled_clock_shares_only_planner_socket(tmp_path):
+    args, env, _ = setup(tmp_path)
+    clock = configure_clock(tmp_path, env)
+    result = subprocess.run(args, env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    compose = (clock.parent / 'compose.yaml').read_text()
+    assert compose.count(str(clock)) == 1
+    assert str(clock / 'planner-ipc') + ':/planner-ipc:ro' in compose
+    assert 'NAS_CLOCK_PLANNER_SOCKET: /planner-ipc/clock.sock' in compose
+    assert '65532:1234 ' + str(clock / 'planner-ipc') in (tmp_path / 'chown.log').read_text()
+
+
+def test_reject_linked_ipc(tmp_path):
+    args, env, _ = setup(tmp_path)
+    clock = configure_clock(tmp_path, env)
+    (clock / 'planner-ipc').symlink_to(tmp_path)
+    result = subprocess.run(args, env=env, text=True, capture_output=True)
+    assert result.returncode != 0
