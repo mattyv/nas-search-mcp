@@ -1118,3 +1118,9 @@ The clock container has a separate data directory, non-root user and loopback li
 - `go test -tags sqlite_fts5 ./internal/routine -run TestSyncInstance` first failed restart, concurrency and cancellation. Ten race-enabled repetitions passed using real SQLite. Command tests first failed against the demo handler, then passed device isolation, restart and receipt replay. The full Go race suite passed, then focused clock race and vet checks passed after port and device changes.
 - Two static container checks failed before the files existed. Eight container and pin checks passed with pytest. No Docker build or live deployment was performed.
 - A JVM test used the persistent process, temporary SQLite and a local TLS proxy. A separate emulator paired, cold-started offline showing the current activity and reconnected through a temporary certificate trusted only in a disposable test build. No physical device or live account participated.
+
+## D084 — Offer TV time as a one-off activity
+
+**Status** Local. The parent page provides an editable 15-minute TV timer through the existing start form. Keep ordinary conflict handling. No recurring rule or scheduling change.
+
+The focused TestTVTimeQuickOption and TestParentScreen checks initially failed because the shortcut and command ID were absent. The full routineweb suite passed with and without race detection. The adapter test uses a fake. On the disposable Go service with temporary SQLite, a second request for 20 minutes returned Keep, Replace and Queue without changing the first deadline or revision. The Android emulator showed the first countdown.

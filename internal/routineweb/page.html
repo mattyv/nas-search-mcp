@@ -75,6 +75,15 @@ button{flex:auto}
 <button class="primary">Start activity</button>
 </form>
 <form method="post" action="/">
+<h2>TV time</h2>
+<input type="hidden" name="id" value="{{id}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="choice" value="start">
+<input type="hidden" name="name" value="TV time">
+<label>Minutes<input name="minutes" type="number" inputmode="numeric" min="1" max="1440" value="15" required></label>
+<button>Start TV time</button>
+</form>
+<form method="post" action="/">
 <h2>Leave home</h2>
 <input type="hidden" name="id" value="{{id}}">
 <input type="hidden" name="revision" value="{{.Revision}}">

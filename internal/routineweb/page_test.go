@@ -80,7 +80,7 @@ func TestParentScreen(t *testing.T) {
 	for _, actor := range parents {
 		body := response(t, h, request(actor, nil), 200)
 		contains(t, body, "Get dressed", parents[0], "7:09 AM", "7:25 AM", "15 min", "Breakfast &lt;cereal&gt;", "20 min", "2026-12-31", `name="revision" value="7"`, `name="time"`, `name="minutes"`, `name="viewport"`)
-		if len(regexp.MustCompile(`name="id" value="[A-Z2-7]{26}"`).FindAllString(body, -1)) != 2 {
+		if len(regexp.MustCompile(`name="id" value="[A-Z2-7]{26}"`).FindAllString(body, -1)) != 3 {
 			t.Fatal("missing command IDs")
 		}
 	}
@@ -88,6 +88,27 @@ func TestParentScreen(t *testing.T) {
 	r.URL.Path = "/memories"
 	response(t, h, r, 404)
 }
+func TestTVTimeQuickOption(t *testing.T) {
+	s := fixture()
+	h := s.handler(t)
+	body := response(t, h, request(parents[0], nil), 200)
+	formPattern := regexp.MustCompile(`(?s)<form method="post" action="/">\s*<h2>TV time</h2>(.*?)</form>`)
+	match := formPattern.FindStringSubmatch(body)
+	if len(match) != 2 {
+		t.Fatal("missing TV time quick option")
+	}
+	contains(t, match[1], `name="choice" value="start"`, `name="name" value="TV time"`, `name="minutes" type="number"`, `value="15"`, `name="revision" value="7"`)
+
+	f := form()
+	f.Set("name", "TV time")
+	f.Set("minutes", "20")
+	body = response(t, h, request(parents[1], f), 409)
+	contains(t, body, "TV time", "20 min", "Keep", "Replace", "Queue", `name="minutes" value="20"`)
+	if len(s.calls) != 1 || s.calls[0].Plan != (routine.Plan{Name: "TV time", Duration: 1200000}) || s.calls[0].Choice != "start" {
+		t.Fatalf("commands: %#v", s.calls)
+	}
+}
+
 func form() url.Values {
 	return url.Values{"id": {"HT2HCUV6OEOCX7MTGIBYISWAAQ"}, "choice": {"start"}, "revision": {"7"}, "name": {"Playtime"}, "minutes": {"10"}}
 }
