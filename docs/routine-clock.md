@@ -1,13 +1,13 @@
 # Routine Clock parent preview
 
-Run `go run -tags sqlite_fts5 ./cmd/routine-clock -demo` from the repository root and open the printed loopback URL on this computer. Stop with Control-C to discard the temporary SQLite database. The demo uses a simulated parent. It cannot affect a tablet or a live routine.
+Run `go run -tags sqlite_fts5 ./cmd/routine-clock -demo` from the repository root and open the printed loopback URL on this computer. Stop with Control-C to discard the temporary SQLite database. The demo uses a simulated parent. Only displays deliberately connected to this preview see its changes.
 
 1. Start **Get dressed** for 15 minutes.
 2. Start **Breakfast** while dressing is active. The page shows who started the current step, when it began, its deadline and time remaining.
 3. Choose **Keep** to leave everything unchanged, **Replace** to change the active step or **Queue** to add breakfast after the current routine.
 4. Open two tabs. Change the routine in one and try to confirm the old request in the other. The page should ask you to review the changed routine.
 
-Use **Refresh** for an updated snapshot. Departure dates and times use Hong Kong time. Durations range from one minute to 24 hours. A queued departure needs to fall after the preceding steps. The page consumes missed transitions when a request arrives. Live updates, tablet enrollment, calendar feeds, editing a week, undo and MCP commands are pending.
+Use **Refresh** for an updated snapshot. Departure dates and times use Hong Kong time. Durations range from one minute to 24 hours. A queued departure needs to fall after the preceding steps. The page consumes missed transitions when a request arrives. Automatic browser updates, tablet enrollment and undo are pending.
 
 ## Private service boundary
 
@@ -36,3 +36,20 @@ Saving the same template name updates all its uses. Remove schedules before dele
 Use **Refresh holidays** to import public dates from 1823. Only schedules with holiday skipping enabled use the saved dates. A failed refresh preserves the previous list. Add school closures as date exceptions. Refresh is manual. There is no school or personal calendar connection in this preview.
 
 The demo database disappears when the process stops. The display learns scheduled steps while connected. It cannot calculate a future week independently while disconnected.
+
+## Local MCP preview
+
+The disposable demo can share its temporary SQLite database with a local MCP client. The existing memory service and persistent clock do not expose these tools.
+
+Generate a fresh random credential of at least 32 bytes in a local secret manager. Supply it to the demo process as `ROUTINE_DEMO_MCP_TOKEN`. Start the demo as above and point a local Streamable HTTP client to `/mcp` on its printed loopback origin. Configure the client to send the same secret as a bearer token. Keep it out of URLs and logs. Without a suitable token the route stays disabled. Browser origins are rejected. This setup does not make the service reachable from a hosted assistant.
+
+| Tool | How to use it |
+| --- | --- |
+| routine_state | Read the live revision, current activity, initiator and remaining minutes. Times are Unix milliseconds. |
+| routine_timer | Send a unique id, revision, name, choice of start and either minutes or deadline_ms. For a lost response retry the identical request. |
+| routine_week | Read seven local days, templates, rule indices, holiday count and the separate planner revision. |
+| routine_template | Supply expected planner revision, action save or delete and name. Include ordered steps with name and minutes for save. |
+| routine_schedule | Supply expected planner revision, action and index. Append with -1. For a weekly save include template, mask and end_minute. Monday to Friday uses 31. For a day off use date and an explicit empty template. |
+| routine_holidays | Supply expected planner revision to refresh the public 1823 list. This makes an external request. |
+
+On a timer conflict, tell the parent who started the activity, its start time, deadline and remaining minutes. Ask whether to keep, replace or queue. Keep requires no further request. For the other choices retain the returned confirmation and original command details, changing only the choice. If stale, read again and ask for a fresh decision. The credential authorizes all six demo tools. The server checks the conflict was returned for this request. The client must obtain the human decision.

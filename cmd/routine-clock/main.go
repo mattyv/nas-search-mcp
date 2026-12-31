@@ -20,6 +20,7 @@ import (
 	"github.com/mattyv/nas-search-mcp/internal/routine"
 	"github.com/mattyv/nas-search-mcp/internal/routinecommand"
 	"github.com/mattyv/nas-search-mcp/internal/routinedisplay"
+	"github.com/mattyv/nas-search-mcp/internal/routinemcp"
 	"github.com/mattyv/nas-search-mcp/internal/routineweb"
 )
 
@@ -137,9 +138,14 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		return nil, nil, err
 	}
 	tablet := routinecommand.New(store)
+	assistant := routinemcp.Demo(store, os.Getenv("ROUTINE_DEMO_MCP_TOKEN"))
 	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
 			http.Error(w, "Local preview only", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == routinemcp.Path {
+			assistant.ServeHTTP(w, r)
 			return
 		}
 		if r.URL.Path == routinecommand.Commands || r.URL.Path == routinecommand.Review {
