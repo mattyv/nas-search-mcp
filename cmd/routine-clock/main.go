@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mattyv/nas-search-mcp/internal/routine"
+	"github.com/mattyv/nas-search-mcp/internal/routinecommand"
 	"github.com/mattyv/nas-search-mcp/internal/routinedisplay"
 	"github.com/mattyv/nas-search-mcp/internal/routineweb"
 )
@@ -87,10 +88,18 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	if err != nil {
 		return nil, nil, err
 	}
-	h, err := routineweb.New(store, origin, parents)
+	h, err := parentRoutes(store, origin, parents, token)
 	if err != nil {
 		store.Close()
 		return nil, nil, err
+	}
+	return h, func() { store.Close() }, nil
+}
+
+func parentRoutes(store *routine.Store, origin string, parents []string, token string) (http.Handler, error) {
+	h, err := routineweb.New(store, origin, parents)
+	if err != nil {
+		return nil, err
 	}
 	display := routinedisplay.New(store, token)
 	routes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +113,7 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 			h.ServeHTTP(w, r)
 		}
 	})
-	return routes, func() { store.Close() }, nil
+	return routes, nil
 }
 
 // The preview simulates the trusted proxy. Neither a caller-provided identity
@@ -116,13 +125,28 @@ func demoHandler(host string) (http.Handler, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h, closeStore, err := parentHandler(filepath.Join(dir, "demo.db"), origin, []string{actor}, time.Now, "local-preview-only")
+	store, err := routine.Open(filepath.Join(dir, "demo.db"), time.Now)
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, nil, err
 	}
+	cleanup := func() { store.Close(); os.RemoveAll(dir) }
+	h, err := parentRoutes(store, origin, []string{actor}, "local-preview-only")
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	tablet := routinecommand.New(store)
 	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != host || (r.Method == http.MethodPost && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != "http://"+host)) {
+		if r.Host != host {
+			http.Error(w, "Local preview only", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == routinecommand.Commands || r.URL.Path == routinecommand.Review {
+			tablet.ServeHTTP(w, r)
+			return
+		}
+		if r.Method == http.MethodPost && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != "http://"+host) {
 			http.Error(w, "Local preview only", http.StatusForbidden)
 			return
 		}
@@ -130,5 +154,5 @@ func demoHandler(host string) (http.Handler, func(), error) {
 		r.Header.Set("Origin", origin)
 		h.ServeHTTP(w, r)
 	})
-	return local, func() { closeStore(); os.RemoveAll(dir) }, nil
+	return local, cleanup, nil
 }

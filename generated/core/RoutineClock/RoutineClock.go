@@ -70,6 +70,17 @@ func (_static *CompanionStruct_Default___) CanReplace(running bool, confirmed bo
 func (_static *CompanionStruct_Default___) MayStart(running bool, confirmed bool, expected _dafny.Int, current _dafny.Int) bool {
 	return ((expected).Cmp(current) == 0) && (Companion_Default___.CanReplace(running, confirmed))
 }
+func (_static *CompanionStruct_Default___) OfflineAction(now _dafny.Int, deadline _dafny.Int, expected _dafny.Int, current _dafny.Int, running bool, confirmed bool, online bool) _dafny.Int {
+	if (deadline).Cmp(now) <= 0 {
+		return Companion_Default___.DiscardExpired()
+	} else if !(online) {
+		return Companion_Default___.WaitOffline()
+	} else if ((expected).Sign() == -1) || (!(Companion_Default___.MayStart(running, confirmed, expected, current))) {
+		return Companion_Default___.ReviewOffline()
+	} else {
+		return Companion_Default___.SendOffline()
+	}
+}
 func (_static *CompanionStruct_Default___) PauseMillis(now _dafny.Int, deadline _dafny.Int) _dafny.Int {
 	return Companion_Default___.RemainingMillis(now, deadline)
 }
@@ -225,6 +236,18 @@ func (_static *CompanionStruct_Default___) Apply(t Timer, now _dafny.Int, comman
 }
 func (_static *CompanionStruct_Default___) MinuteMillis() _dafny.Int {
 	return _dafny.IntOfInt64(60000)
+}
+func (_static *CompanionStruct_Default___) DiscardExpired() _dafny.Int {
+	return _dafny.Zero
+}
+func (_static *CompanionStruct_Default___) WaitOffline() _dafny.Int {
+	return _dafny.One
+}
+func (_static *CompanionStruct_Default___) ReviewOffline() _dafny.Int {
+	return _dafny.IntOfInt64(2)
+}
+func (_static *CompanionStruct_Default___) SendOffline() _dafny.Int {
+	return _dafny.IntOfInt64(3)
 }
 func (_static *CompanionStruct_Default___) Lowest() _dafny.Int {
 	return _dafny.IntOfInt64(-9223372036854775808)

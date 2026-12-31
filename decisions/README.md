@@ -1013,3 +1013,14 @@ The snapshot per event trades disk space for simple recovery. Measure growth and
 GET /v1/display returns the revision, server time, current name and deadline, and next name. Exclude parent identities, device IDs, receipts and later activities. Keep device reads separate from parent authorization. The disposable demo uses a public test value. The private service disables the route unless an operator supplies a separate credential. The preview supports one shared display credential, so replacing it affects every reader.
 
 The endpoint uses the same transactional snapshot and generated expiry rules as the parent page. No new scheduling rules were required. Four test groups failed against the missing endpoint and placeholder. Then `go test -race -count=1 -tags sqlite_fts5 ./internal/routinedisplay ./cmd/routine-clock ./internal/routineweb ./internal/routine` passed with temporary SQLite storage, exact JSON, queued expiry, invalid and duplicate credentials, rejected writes and simulated HTTP identities. This does not validate a live proxy.
+
+## D075 — Reconcile a pending tablet timer in the disposable preview
+
+**Status** Accepted for local testing. No live command route or device enrollment.
+
+Only the demo exposes tablet review and command requests. The preview command credential differs from the read-only display credential. Both are public test values. A new random instance identifier keeps a pending edit from crossing into a fresh demo after a port is reused. Parent review includes the initiator and start time. The child display omits both. The tablet submits a fixed deadline so reconnecting cannot restart the full duration. Queuing keeps that deadline too. If the remaining slot is too short the store rejects the request.
+
+The shared rule discards an expired intent, waits offline and requires review for an unknown or changed revision or an unconfirmed conflict. For a request whose acknowledgement was lost, retry the identical ID, payload and original revision against the same instance. The existing transaction checks for a receipt first and rejects a stale new write.
+
+- The initial offline postcondition failed with 14 other obligations verified. The completed routine module passed 15. The full core build passed 198 with zero errors and regenerated Go. The Go placeholder failed 11 of 14 shared cases before the generated adapter passed all 14.
+- The first HTTP tests failed on missing routes and instance validation. The production isolation test was corrected to expect the existing denial response. The race suite for routinecommand, routine-clock, policy, routine, routineweb and routinedisplay exercises the real store, replay, stale confirmations, expiry and instance isolation. No live credentials or household records are involved.

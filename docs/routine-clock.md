@@ -22,3 +22,7 @@ See D073 in [the decision log](../decisions/README.md) for the verification boun
 The Android debug preview reads `GET /v1/display` through an emulator loopback connection. The disposable demo accepts the public test header `Authorization: Bearer local-preview-only`. That value cannot authorize parent operations.
 
 Outside the demo the route is disabled by default. A separate random `ROUTINE_DISPLAY_TOKEN` of at least 32 bytes enables it for private HTTPS use behind the trusted proxy. Keep credentials out of URLs, logs and source control. This initial read-only interface does not yet support individual device revocation or offline edits.
+
+## Two-way local test
+
+Only a disposable demo accepts tablet commands. Its parent review endpoint is `GET /v1/review`. The preview sends one fixed deadline at a time to `POST /v1/commands`. Commands carry the demo instance, UUID, expected revision, choice, activity and absolute deadline. The service checks the revision at commit. Retrying the same payload after a lost reply returns the receipt. A new demo requires fresh confirmation. A queued edit must finish after all earlier steps. Neither endpoint is enabled in the persistent service.

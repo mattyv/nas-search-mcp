@@ -19,6 +19,28 @@ module RoutineClock {
       expected == current && (!running || confirmed)
   { expected == current && CanReplace(running, confirmed) }
 
+  const DiscardExpired := 0
+  const WaitOffline := 1
+  const ReviewOffline := 2
+  const SendOffline := 3
+
+  // A live offline timer needs a fresh matching revision before it can be sent.
+  function OfflineAction(now: int, deadline: int, expected: int, current: int,
+                         running: bool, confirmed: bool, online: bool): (action: int)
+    ensures action == DiscardExpired <==> deadline <= now
+    ensures action == WaitOffline <==> now < deadline && !online
+    ensures action == ReviewOffline <==>
+      now < deadline && online &&
+      (expected < 0 || current < 0 || expected != current || (running && !confirmed))
+    ensures action == SendOffline <==>
+      now < deadline && online && 0 <= expected == current && (!running || confirmed)
+  {
+    if deadline <= now then DiscardExpired
+    else if !online then WaitOffline
+    else if expected < 0 || !MayStart(running, confirmed, expected, current) then ReviewOffline
+    else SendOffline
+  }
+
   // Signed millisecond instants cross the host boundary as int64.
   const Highest: int := 9223372036854775807
   const Lowest: int := -9223372036854775808
