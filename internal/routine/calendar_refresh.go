@@ -22,7 +22,7 @@ func (s *Store) refreshInput(ctx context.Context, expected int64) (map[string]Ca
 	if !p.tracking(now) {
 		return nil, "unchanged", nil
 	}
-	if s.calendarSource == nil {
+	if !s.calendarEnabled() {
 		return nil, "unavailable", nil
 	}
 	start := hongKongDay(now)
@@ -88,7 +88,9 @@ func (s *Store) WatchCalendar(ctx context.Context, ticks <-chan time.Time) {
 			if !ok {
 				return
 			}
-			s.checkCalendar(ctx)
+			if s.calendarEnabled() {
+				s.checkCalendar(ctx)
+			}
 		}
 	}
 }

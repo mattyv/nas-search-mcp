@@ -11,3 +11,9 @@ build/
 
 .env.*
 !.env.example
+
+# Local Google Calendar credentials
+client_secret*.json
+*.sqlite3.google
+*.db.google
+.calendar-grant-*

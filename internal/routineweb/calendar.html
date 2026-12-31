@@ -47,6 +47,22 @@ input{display:block;color:inherit;background:#0c1010;width:100%;margin:.35rem 0 
 {{if .Demo}}<p class="alert">Local preview · These events are fictional and disappear when the preview stops.</p>{{end}}
 {{if .Notice}}<p {{if eq .Status 200}}class="check" role="status"{{else}}class="alert" role="alert"{{end}}>{{.Notice}}</p>{{end}}
 <p>All times use Hong Kong time. Imports stay fixed unless you choose to follow changes. Your date exceptions take priority.</p>
+{{if .Managed}}
+<section>
+<h2>Google Calendar</h2>
+{{if .Enabled}}
+{{if .SourceDown}}<p class="alert">Google Calendar could not be read. Try again later. If access has expired, reconnect from your Mac.</p>{{else}}<p class="check">Connected · Read only</p>{{end}}
+<p>Parents can see the event titles. The clock shows only the times and labels you choose.</p>
+<details><summary>Disconnect Google Calendar</summary>
+<p>This removes access from this NAS. Saved imports stay in the planner and stop receiving updates until you reconnect. To revoke the Google permission, remove the app from your Google Account too.</p>
+<form method="post" action="/calendar/google">
+<button name="action" value="disconnect">Disconnect and keep saved imports</button>
+</form></details>
+{{else}}
+<p>Connect from your Mac using the Routine Clock calendar helper. Choose a calendar that both parents can read. After sign-in, return here to select individual events.</p>
+{{end}}
+</section>
+{{end}}
 <section>
 <h2>Saved imports</h2>
 {{if .Demo}}<p>Preview · manual refresh only.</p>{{else if .Enabled}}<p>The private service checks followed events every 15 minutes.</p>{{end}}

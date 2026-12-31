@@ -24,16 +24,20 @@ func configureCalendar(s *routine.Store, demo bool, list listGoogle) {
 		return
 	}
 	s.SetCalendar(func(ctx context.Context, from, until time.Time) ([]routine.CalendarEvent, error) {
-		source, err := list(ctx, token, id, from, until)
-		if err != nil {
-			return nil, err
-		}
-		events := make([]routine.CalendarEvent, 0, len(source))
-		for _, event := range source {
-			events = append(events, routine.CalendarEvent{Key: event.Key, Title: event.Title, Start: event.Start.UnixMilli(), End: event.End.UnixMilli(), AllDay: event.AllDay, Cancelled: event.Cancelled})
-		}
-		return events, nil
+		return listEvents(ctx, list, token, id, from, until)
 	}, false)
+}
+
+func listEvents(ctx context.Context, list listGoogle, token, id string, from, until time.Time) ([]routine.CalendarEvent, error) {
+	source, err := list(ctx, token, id, from, until)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]routine.CalendarEvent, 0, len(source))
+	for _, event := range source {
+		events = append(events, routine.CalendarEvent{Key: event.Key, Title: event.Title, Start: event.Start.UnixMilli(), End: event.End.UnixMilli(), AllDay: event.AllDay, Cancelled: event.Cancelled})
+	}
+	return events, nil
 }
 
 // Stop any outstanding provider request before closing the journal.

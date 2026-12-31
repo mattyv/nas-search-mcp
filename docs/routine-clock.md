@@ -105,8 +105,29 @@ A parent exception can override the affected interval. A selected timed activity
 
 Only configure the persistent service on the trusted host described above. Both allowed parents can see the source titles on the calendar page. Choose a calendar they may both read.
 
-- Supply `ROUTINE_GOOGLE_CALENDAR_ID` and `ROUTINE_GOOGLE_ACCESS_TOKEN` as private server settings. Omitting either disables new Google imports. Keep credentials out of the repository, browser and logs.
-- Use a short-lived OAuth token with the [read-only events scope](https://developers.google.com/workspace/calendar/api/auth). The service makes [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) requests for browsing, selection and refresh. There is no token renewal or interactive sign-in in this preview. When access expires, supply a fresh token and restart the private process.
+On a Mac connected to the same tailnet as the clock, open the private calendar page as an allowed parent. Check that it mentions the Mac helper before you begin.
+
+1. Enable the Google Calendar API in your Google Cloud project. Configure consent and create a [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). Download its JSON outside the checkout. Keep it private.
+2. In Google Calendar settings, choose the calendar and copy **Integrate calendar → Calendar ID**. Use the explicit ID, even for your own calendar.
+3. From the NAS repository on the Mac, run the command below. Substitute your file, trusted clock origin without a trailing slash, and calendar ID. Verify the hostname before signing in.
+
+```sh
+go run ./cmd/clock-calendar-connect \
+  --client "$HOME/Downloads/client_secret_clock.json" \
+  --origin 'https://HOST.TAILNET.ts.net:8445' \
+  --calendar 'family@group.calendar.google.com'
+```
+
+Approve access in the browser within five minutes. Check Terminal for success, reload **Calendar**, then select the events to import. Connecting alone adds nothing to the planner. The [read-only events permission](https://developers.google.com/workspace/calendar/api/auth) covers events across the account. The clock reads just the specified calendar via [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list). For narrower access, use an account that can only see the intended calendar.
+
+The Mac sends the desktop client credentials, calendar ID and refresh token to the private clock over HTTPS. The clock checks calendar access before replacing any connection. It stores these values in a private file beside the database (`<ROUTINE_DB>.google`, mode 0600). Protect that directory and any filesystem snapshots. The SQLite backup excludes this file. Access tokens stay in memory and renew on demand. If Google revokes access or a [testing grant expires](https://developers.google.com/identity/protocols/oauth2#expiration), repeat setup.
+
+**Disconnect Google Calendar** removes local credentials and keeps saved copies. To revoke permission at Google, remove the app in your Google Account as well. If switching calendars, freeze any followed events from the old calendar first.
+
+Legacy deployments can still supply both `ROUTINE_GOOGLE_CALENDAR_ID` and `ROUTINE_GOOGLE_ACCESS_TOKEN` as private server settings. Either setting disables managed sign-in. Remove both and restart the service to use the helper.
+
+### Import limits
+
 - The list covers today and six more Hong Kong dates. It requests individual occurrences, keeps confirmed events on whole-minute boundaries and limits each event to 31 days. A date-only end excludes the return day. Each fetch allows eight pages of 250 results, one MiB per page and six seconds in total. Oversized or incomplete reads fail without replacing saved data.
 - The planner keeps up to 128 selections. The journal retains previous versions after removal. A stored selection contains a calendar-scoped key, times, kind, follow preference and chosen label. The display receives the resolved times and chosen label. A label can still disclose information if the parent enters it.
 
