@@ -1182,3 +1182,11 @@ The private route first returned 404 for both connection and foreign-origin requ
 Signing stays on the original Mac. A parent can mirror a verified private release to the clock using the existing Tailscale identity. This avoids distributing GitHub credentials. The NAS checks the upload digest and replaces one private file atomically. The Android adapter checks the signing identity and version separately. The parent chooses when to install. These are transport and storage changes. Scheduling rules remain unchanged.
 
 With `TMPDIR=/tmp go test -tags sqlite_fts5 ./cmd/routine-clock -run 'TestTabletUpdate|TestParentDownloadsUpdate|TestUpdateAtomic'`, the upload initially returned 404, parent download returned 405 and overflow and tablet POST were accepted. The corrected handlers passed the full Go race suite with temporary SQLite and concurrent reads. `scripts/build-core.sh` verified the unchanged core. The clock and OAuth Python checks passed 30 tests. No live delivery or silent installation is assumed.
+
+## D091 — Optional push-to-talk and parent sign-in
+
+**Status** Provisional pending a live parent re-login and physical tablet check.
+
+Keep CLI credentials on the NAS. A private parent page brokers short-lived sign-ins scoped to the initiating parent. Either authorized parent can replace the shared CLI account. Voice starts disabled. Codex Luna at low effort is first choice with optional Claude Haiku fallback. Only the clock writes a timer. It checks revision, settings, activity and schedule conflicts. See [setup and privacy](../docs/clock-voice.md).
+
+The Voice proofs initially failed five obligations. scripts/build-core.sh then verified the core and regenerated Go. The voice overlap example initially applied a conflicting timer. The private page initially returned 404. Revocation initially allowed a second provider and restart left Codex cold. These regressions passed under the Go race suite with sqlite_fts5. The worker and clock installation checks passed 38 Python examples including simulated CLI responses. A separate NAS trial interpreted a sample TV request with warm Codex in 4.7 seconds. Claude exceeded five seconds once. No household timer or sign-in changed during that trial. Proofs cover policy, not speech accuracy, provider behavior or transport.

@@ -12,7 +12,7 @@ COPY internal/routinecommand/*.go internal/routinecommand/
 COPY internal/routinedisplay/*.go internal/routinedisplay/
 COPY internal/routinemcp/*.go internal/routinemcp/
 COPY internal/routineweb/*.go internal/routineweb/*.html internal/routineweb/
-COPY cmd/routine-clock/*.go cmd/routine-clock/
+COPY cmd/routine-clock/*.go cmd/routine-clock/*.html cmd/routine-clock/
 RUN CGO_ENABLED=1 go build -p 1 -tags 'netgo osusergo sqlite_fts5 sqlite_omit_load_extension' \
     -trimpath -ldflags='-s -w -linkmode=external -extldflags=-static' \
     -o /out/routine-clock ./cmd/routine-clock

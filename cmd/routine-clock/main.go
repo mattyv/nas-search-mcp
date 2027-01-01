@@ -95,9 +95,10 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 	}
 	connection := privateCalendar(store, path, now)
 	updates := newUpdateStore(path + ".apk")
-	h, err := parentRoutes(store, origin, parents, token, connection, updates)
+	voice := newVoice(store, path)
+	h, err := parentRoutes(store, origin, parents, token, connection, updates, voice)
 	if err == nil {
-		h, err = withTablets(store, h, token, os.Getenv("ROUTINE_TABLETS_FILE"), updates)
+		h, err = withTablets(store, h, token, os.Getenv("ROUTINE_TABLETS_FILE"), updates, voice)
 	}
 	if err != nil {
 		store.Close()
@@ -111,12 +112,15 @@ func parentHandler(path, origin string, parents []string, now func() time.Time, 
 			return nil, nil, err
 		}
 	}
+	if voice.enabled() {
+		go voice.warm(context.Background(), voice.current().Provider)
+	}
 	stopCalendar := watchCalendar(store)
 	return h, func() { stopPlanner(); stopCalendar() }, nil
 }
 
-func parentRoutes(store *routine.Store, origin string, parents []string, token string, connection routineweb.GoogleLink, updates http.Handler) (http.Handler, error) {
-	h, err := routineweb.NewWithParentTools(store, origin, parents, connection, updates)
+func parentRoutes(store *routine.Store, origin string, parents []string, token string, connection routineweb.GoogleLink, updates, voice http.Handler) (http.Handler, error) {
+	h, err := routineweb.NewWithParentTools(store, origin, parents, connection, updates, voice)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +156,7 @@ func demoHandler(host string) (http.Handler, func(), error) {
 	}
 	cleanup := func() { store.Close(); os.RemoveAll(dir) }
 	configureCalendar(store, true, googleevents.List)
-	h, err := parentRoutes(store, origin, []string{actor}, displayToken, nil, nil)
+	h, err := parentRoutes(store, origin, []string{actor}, displayToken, nil, nil, nil)
 	if err != nil {
 		cleanup()
 		return nil, nil, err

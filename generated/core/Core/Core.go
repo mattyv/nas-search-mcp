@@ -50,6 +50,36 @@ func (_this *Default__) ParentTraits_() []*_dafny.TraitID {
 
 var _ _dafny.TraitOffspring = &Default__{}
 
+func (_static *CompanionStruct_Default___) ProtectPlannedSteps(device _dafny.Sequence) bool {
+	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("clock-mcp"), _dafny.UnicodeSeqOfUtf8Bytes("clock-voice"))).Contains(device)
+}
+func (_static *CompanionStruct_Default___) VoiceProvider(p _dafny.Sequence) bool {
+	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("codex"), _dafny.UnicodeSeqOfUtf8Bytes("claude"))).Contains(p)
+}
+func (_static *CompanionStruct_Default___) VoiceFallback(primary _dafny.Sequence, enabled bool, failed bool) _dafny.Sequence {
+	if ((!(enabled)) || (!(failed))) || (!(Companion_Default___.VoiceProvider(primary))) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("")
+	} else if _dafny.Companion_Sequence_.Equal(primary, _dafny.UnicodeSeqOfUtf8Bytes("codex")) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("claude")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("codex")
+	}
+}
+func (_static *CompanionStruct_Default___) VoiceAction(action _dafny.Sequence, name _dafny.Sequence, minutes _dafny.Int, current _dafny.Sequence) _dafny.Sequence {
+	var _0_matchesActive bool = (!_dafny.Companion_Sequence_.Equal(current, _dafny.UnicodeSeqOfUtf8Bytes(""))) && ((_dafny.Companion_Sequence_.Equal(name, current)) || (_dafny.Companion_Sequence_.Equal(name, _dafny.UnicodeSeqOfUtf8Bytes(""))))
+	_ = _0_matchesActive
+	if (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("query"))) && ((minutes).Sign() == 0) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("query")
+	} else if (((_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("start"))) && (_dafny.Companion_Sequence_.Equal(current, _dafny.UnicodeSeqOfUtf8Bytes("")))) && (Companion_Default___.RoutineMinutes(minutes))) && (((_dafny.One).Cmp(_dafny.IntOfUint32((name).Cardinality())) <= 0) && ((_dafny.IntOfUint32((name).Cardinality())).Cmp(_dafny.IntOfInt64(48)) <= 0)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("start")
+	} else if ((_0_matchesActive) && (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("cancel")))) && ((minutes).Sign() == 0) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("cancel")
+	} else if ((_0_matchesActive) && (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("extend")))) && (Companion_Default___.RoutineMinutes(minutes)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("extend")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("clarify")
+	}
+}
 func (_static *CompanionStruct_Default___) TermAt(text _dafny.Sequence, term _dafny.Sequence, start _dafny.Int) bool {
 	return _dafny.Companion_Sequence_.Equal((text).Subsequence((start).Uint32(), ((start).Plus(_dafny.IntOfUint32((term).Cardinality()))).Uint32()), term)
 }

@@ -20,7 +20,7 @@ import (
 type enrollment struct{ device, read, write string }
 type credentials map[[sha256.Size]byte]http.Handler
 
-func withTablets(store *routine.Store, parent http.Handler, legacy, path string, updates http.Handler) (http.Handler, error) {
+func withTablets(store *routine.Store, parent http.Handler, legacy, path string, updates http.Handler, voice *voiceService) (http.Handler, error) {
 	if path == "" {
 		return parent, nil
 	}
@@ -32,12 +32,13 @@ func withTablets(store *routine.Store, parent http.Handler, legacy, path string,
 	if err != nil {
 		return nil, err
 	}
-	reads, writes, updateReads := credentials{}, credentials{}, credentials{}
+	reads, writes, updateReads, voices := credentials{}, credentials{}, credentials{}, credentials{}
 	for _, d := range devices {
 		// Each credential pair must identify the same database and device.
 		digest := sha256.Sum256([]byte(instance + "\x00" + d.device))
 		scope := base64.RawURLEncoding.EncodeToString(digest[:])
 		updateReads[bearer(d.read)] = updates
+		voices[bearer(d.write)] = voice.tablet(scope, d.device)
 		reads[bearer(d.read)] = readRoutes(store, d.read, scope)
 		writes[bearer(d.write)] = routinecommand.NewTablet(store, d.write, scope, d.device)
 	}
@@ -45,7 +46,12 @@ func withTablets(store *routine.Store, parent http.Handler, legacy, path string,
 		switch r.URL.Path {
 		case "/v1/update", "/v1/update.apk":
 			updateReads.ServeHTTP(w, r)
+		case "/v1/voice":
+			voices.ServeHTTP(w, r)
 		case routinedisplay.OfflinePath:
+			if reads[requestKey(r)] != nil && voice.enabled() {
+				w.Header().Set("X-Clock-Voice", "enabled")
+			}
 			reads.ServeHTTP(w, r)
 		case routinedisplay.Path:
 			if legacy != "" && requestKey(r) == bearer(legacy) {

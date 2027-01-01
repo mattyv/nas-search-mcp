@@ -100,3 +100,13 @@ func TestFixedDepartureCannotExtend(t *testing.T) {
 		t.Fatalf("fixed departure: %+v %v", result, err)
 	}
 }
+
+func TestVoiceProtectsUpcomingRoutine(t *testing.T) {
+	f := monday(t)
+	f.morning()
+	f.now += 60 * 60000
+	c := command("voice", f.snapshot().Revision, "start")
+	c.Device = "clock-voice"
+	c.Plan.Duration = 11 * 60000
+	f.apply(c, "overlap")
+}
