@@ -74,7 +74,7 @@ for line in sys.stdin:
     if 'id' not in msg: continue
     method=msg['method']
     if method=='thread/start':
-        emit(id=msg['id'],result={'thread':{'id':str(msg['id'])},'model':'gpt-6-luna'})
+        emit(id=msg['id'],result={'thread':{'id':str(msg['id'])},'model':'wrong' if marked('mismatch') else msg['params']['model']})
     elif method=='turn/start':
         emit(id=msg['id'],result={'turn':{'id':'current'}})
         tid=msg['params']['threadId']
@@ -152,6 +152,42 @@ class VoiceTests(unittest.TestCase):
         for t in turns:
             self.assertEqual(t['effort'], 'low')
             self.assertEqual(json.loads(t['input'][0]['text'])['text'],REQUEST['text'])
+
+    def test_model_switch_releases_old_thread_and_handles_vacuum(self):
+        (self.root / "signed").touch()
+        self.post("/warm", dict(provider="codex", model="gpt-6-sol"))
+        self.post("/warm", dict(provider="codex", model="gpt-6-astra"))
+        self.post("/interpret", dict(REQUEST, model="gpt-6.1-sol"))
+        self.post("/interpret", dict(REQUEST, model="gpt-6.1-terra", vacuum="on"))
+        calls = [r for r in self.record() if isinstance(r, dict)]
+        starts = [r for r in calls if r["method"] == "thread/start"]
+        self.assertEqual([r["params"]["model"] for r in starts],
+                         ["gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"])
+        for method, expected in [("thread/unsubscribe", starts), ("turn/start", starts[2:])]:
+            self.assertEqual([r["params"]["threadId"] for r in calls if r["method"] == method],
+                             [str(r["id"]) for r in expected])
+
+    def test_model_claude(self):
+        (self.root / "signed").touch()
+        for model in ("sonnet", "opus"):
+            self.post("/warm", dict(provider="claude", model=model))
+            self.post("/interpret", dict(REQUEST, provider="claude", model=model, vacuum="on"))
+            args = self.record()[-2]
+            self.assertEqual(args[args.index("--model")+1], model)
+            self.assertEqual(args[args.index("--effort")+1], "low")
+
+    def test_model_invalid(self):
+        for path, data in [("/warm", {}), ("/interpret", REQUEST)]:
+            for provider, model in [("codex", "opus"), ("claude", "gpt-6-sol"), ("bad", "haiku"),
+                                    ("codex", None), ("claude", "--tools"), ("codex", "")]:
+                self.post(path, dict(data, provider=provider, model=model), status=400)
+        self.post("/login/status", dict(CODEX, model="gpt-6-sol"), status=400)
+        self.assertFalse((self.root / "record").exists())
+
+    def test_model_mismatch_rejected(self):
+        (self.root / "mismatch").touch()
+        self.post("/interpret", dict(REQUEST, model="gpt-6-sol"), status=502)
+        self.assertFalse(any(r.get("method") == "turn/start" for r in self.record() if isinstance(r, dict)))
 
     def test_generated_tool_approval_aborts_without_reply(self):
         (self.root / "tool").touch()

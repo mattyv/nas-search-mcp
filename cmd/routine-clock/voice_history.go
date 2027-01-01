@@ -32,7 +32,7 @@ func (e voiceEntry) LocalTime() string {
 
 func durationLabel(t time.Time) string { return fmt.Sprintf("%.2f s", time.Since(t).Seconds()) }
 
-func (e *voiceEntry) attempt(provider string, start time.Time, err error) {
+func (e *voiceEntry) attempt(provider, model string, start time.Time, err error) {
 	label := map[string]string{"codex": "Codex", "claude": "Claude"}[provider]
 	result := "Responded"
 	switch {
@@ -45,7 +45,7 @@ func (e *voiceEntry) attempt(provider string, start time.Time, err error) {
 	case err != nil:
 		result = "Service unavailable"
 	}
-	e.Attempts = append(e.Attempts, label+" · "+result+" · "+durationLabel(start))
+	e.Attempts = append(e.Attempts, label+" · "+result+" · "+durationLabel(start)+" · "+model)
 }
 
 func (e *voiceEntry) finish(status int) {
