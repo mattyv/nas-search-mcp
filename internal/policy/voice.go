@@ -3,6 +3,8 @@ package policy
 import (
 	core "github.com/mattyv/nas-search-mcp/generated/core/Core"
 	"github.com/mattyv/nas-search-mcp/generated/core/dafny"
+	"strings"
+	"unicode"
 )
 
 func VoiceProvider(name string) bool { return core.Companion_Default___.VoiceProvider(str(name)) }
@@ -15,4 +17,14 @@ func VoiceAction(action, name string, minutes int64, current string) string {
 
 func ProtectPlannedSteps(device string) bool {
 	return core.Companion_Default___.ProtectPlannedSteps(str(device))
+}
+
+// Preserve words that disqualify a command, including negations and numbers.
+func VoiceVacuum(enabled bool, action, name string, minutes int64, text string) string {
+	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return unicode.IsSpace(r) || unicode.IsPunct(r) })
+	values := make([]interface{}, len(words))
+	for i, w := range words {
+		values[i] = str(w)
+	}
+	return dafny.SequenceVerbatimString(core.Companion_Default___.VoiceVacuum(enabled, str(action), str(name), dafny.IntOfInt64(minutes), dafny.SeqOf(values...)), false)
 }

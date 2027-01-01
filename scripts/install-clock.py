@@ -90,7 +90,8 @@ def free_listener():
 
 
 class Clock:
-    def __init__(self, directory, image):
+    def __init__(self, directory, image, vacuum=False):
+        self.vacuum = vacuum
         self.root = directory
         self.image = image
         self.data = directory / "data"
@@ -141,6 +142,15 @@ class Clock:
         return ["--mount", "type=bind,src=" + str(directory) + ",dst=/planner-ipc",
                 "-e", "ROUTINE_PLANNER_SOCKET=/planner-ipc/clock.sock"]
 
+    def vacuum_mount(self):
+        if not self.vacuum:
+            return []
+        directory = self.root / "vacuum-ipc"
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Expected a physical clock vacuum directory")
+        return ["--mount", "type=bind,src=" + str(directory) + ",dst=/clock-vacuum,readonly",
+                "-e", "ROUTINE_VACUUM_SOCKET=/clock-vacuum/control.sock"]
+
     def start(self):
         self.candidate = docker(
             "create", "--name", NAME, "--label", LABEL + "=" + str(self.root),
@@ -152,7 +162,7 @@ class Clock:
             "-e", "ROUTINE_DB=/clock/routine.sqlite3", "-e", "ROUTINE_TABLETS_FILE=/run/clock/tablets",
             "--mount", "type=bind,src=" + str(self.data) + ",dst=/clock",
             "--mount", "type=bind,src=" + str(self.tablets) + ",dst=/run/clock/tablets,readonly",
-            *self.planner_mount(), self.image)
+            *self.planner_mount(), *self.vacuum_mount(), self.image)
         docker("start", self.candidate)
 
     def health(self):
@@ -198,7 +208,7 @@ def record(directory, status, image):
     os.replace(temp, directory / "clock.status")
 
 
-def install(directory, image):
+def install(directory, image, vacuum=False):
     if directory.resolve() != directory or "," in str(directory):
         raise ValueError("Use a physical absolute directory")
     private(directory, 0, True)
@@ -206,7 +216,7 @@ def install(directory, image):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         record(directory, "checking", image)
         try:
-            update(Clock(directory, image))
+            update(Clock(directory, image, vacuum))
         except Exception:
             record(directory, "failed", image)
             raise
@@ -217,9 +227,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", required=True, type=Path)
     parser.add_argument("--image", required=True)
+    parser.add_argument("--vacuum", action="store_true", help="Use the dedicated clock vacuum socket")
     args = parser.parse_args()
     os.umask(0o077)
-    install(args.directory, clock_image(args.image))
+    install(args.directory, clock_image(args.image), args.vacuum)
     print("Private clock health checks passed.")
 
 

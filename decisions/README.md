@@ -1202,3 +1202,11 @@ A simulated 5.5-second reply returned 504 and the transport test observed six-se
 A missing tablet confirmation can mean a timeout, disconnection, stale request or provider failure. Store the last 30 requests including transcripts for both authorized parents in a separate owner-only file, outside the clock database. Record outcomes and durations without recording audio or account traffic. Replace the history atomically and let timer operations continue when storage fails. This is diagnostic metadata and does not change scheduling policy.
 
 TestVoiceClock initially found no history file or request details. The regression exercises real temporary SQLite and HTTP with simulated providers, restart, fallback after timeout, HTML escaping, private permissions, eviction and an unavailable history path.
+
+## D094 — Limit clock voice control to two vacuum actions
+
+Accepted. A parent can opt in to whole-floor cleaning and docking for anyone holding a paired tablet. A disabled switch is the default. The model supplies an action and the verified rule independently requires matching device and action words, a bounded vocabulary and empty parameters. Some phrasings will need a second try. Speech recognition can still mishear a speaker.
+
+The clock has a dedicated socket for two empty POST requests. It never receives the vendor password or the general broker socket. A durable unique command ID is claimed before dispatch without changing timer revisions. A crash after claiming may lose the request. We prefer an unconfirmed result over repeating physical movement. A new spoken request gets a new ID.
+
+The VoiceVacuum postconditions initially failed against an empty result. scripts/build-core.sh then passed verification and executable checks. TestVoiceVacuum initially requested timer clarification for a clean command. It now exercises parent opt-in, rejection, replay after reopen and uncertain delivery using SQLite and a simulated endpoint. TestClockVacuumBridge uses the actual client and a simulated vendor broker. Worker and installer tests cover both provider formats and socket isolation. An isolated NAS interpreter recognized start and dock, clarified negation and a room request, and kept a timed vacuuming request as a timer. No robot movement was tested.

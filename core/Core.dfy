@@ -33,6 +33,36 @@ module Core {
     else "clarify"
   }
 
+  predicate VoiceVacuumWords(words: seq<string>, verbs: set<string>)
+  {
+    ("vacuum" in words || "robot" in words || "hoover" in words) &&
+    (forall w <- words :: w in verbs || w in {"vacuum","robot","hoover","the","our","my","please","can","could","would","you","now","to","get","go","ahead","and","hey","for","me","your","its","a","it"})
+  }
+
+  predicate VoiceClean(words: seq<string>)
+  {
+      VoiceVacuumWords(words, {"start","clean","cleaning","run","begin","whole","house","home","floor","everywhere","floors","sweep","vacuuming"}) &&
+      (exists w <- words :: w in {"start","clean","cleaning","run","begin","sweep","vacuuming"})
+  }
+
+  predicate VoiceDock(words: seq<string>)
+  {
+      VoiceVacuumWords(words, {"dock","send","return","back","home","charger","charge","base","station","charging"}) &&
+      (exists w <- words :: w in {"dock","back","home","return","charger","base","charge"})
+  }
+
+  function VoiceVacuum(allowed: bool, action: string, name: string, minutes: int, words: seq<string>): (result: string)
+    ensures result in {"", "start", "dock"}
+    ensures result != "" ==> allowed && name == "" && minutes == 0
+    ensures result == "start" <==> allowed && name == "" && minutes == 0 && action == "vacuum_start" && VoiceClean(words)
+    ensures result == "dock" <==> allowed && name == "" && minutes == 0 && action == "vacuum_dock" && VoiceDock(words)
+  {
+    if !allowed || name != "" || minutes != 0 then ""
+    else if action == "vacuum_start" && VoiceClean(words) then "start"
+    else if action == "vacuum_dock" && VoiceDock(words) then "dock"
+    else ""
+  }
+
   predicate TermAt(text: string, term: string, start: nat)
     requires start + |term| <= |text|
   { text[start..start+|term|] == term }

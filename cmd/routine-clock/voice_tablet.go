@@ -97,6 +97,9 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	if state.Revision != req.Expected {
 		return "", 409
 	}
+	if intent.Action == "vacuum_start" || intent.Action == "vacuum_dock" {
+		return v.vacuumReply(ctx, s, entry, req, intent)
+	}
 	action := policy.VoiceAction(intent.Action, intent.Name, intent.Minutes, current)
 	cmd := routine.Command{ID: "voice-" + req.CommandID, Actor: "Voice on " + entry.Source, Device: "clock-voice", Choice: action, Expected: req.Expected}
 	entry.Outcome = "Clarification needed"
