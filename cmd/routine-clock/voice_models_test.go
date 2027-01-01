@@ -35,7 +35,7 @@ func TestVoiceModelChoices(t *testing.T) {
 	page := func(body string) *httptest.ResponseRecorder {
 		return voicePage(v, body, "https://clock.example", "parent")
 	}
-	for _, option := range []string{`value="gpt-6-luna" selected`, `value="haiku" selected`, "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "sonnet", "opus"} {
+	for _, option := range []string{`value="gpt-6-luna" selected`, `value="haiku" selected`, "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "sonnet", "sonnet-medium", "opus"} {
 		if !strings.Contains(page("").Body.String(), option) {
 			t.Error("missing", option)
 		}
@@ -69,5 +69,13 @@ func TestVoiceModelChoices(t *testing.T) {
 	}
 	if page("action=test&provider=claude").Code != 200 || <-calls != "/interpret claude opus" {
 		t.Fatal("wrong test model")
+	}
+}
+
+func TestVoiceModelNewInstall(t *testing.T) {
+	v := newVoice(nil, filepath.Join(t.TempDir(), "clock"))
+	s := v.current()
+	if s.Provider != "claude" || s.model("claude") != "sonnet-medium" || !s.Fallback || s.model("codex") != "gpt-6-luna" || s.Enabled {
+		t.Fatal(s)
 	}
 }

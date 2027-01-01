@@ -78,7 +78,7 @@ func workerEndpoint() string {
 func newVoice(store *routine.Store, path string) *voiceService {
 	v := &voiceService{store: store, path: path + ".voice", endpoint: workerEndpoint(),
 		client:   &http.Client{Transport: &http.Transport{Proxy: nil, MaxConnsPerHost: 3, IdleConnTimeout: 30 * time.Second}, Timeout: voiceAttempt, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		settings: voiceSettings{Provider: "codex", Fallback: true}, busy: make(chan struct{}, 1)}
+		settings: voiceSettings{Provider: "claude", ClaudeModel: "sonnet-medium", Fallback: true}, busy: make(chan struct{}, 1)}
 	var saved voiceSettings
 	if data, err := os.ReadFile(v.path + ".json"); err == nil && json.Unmarshal(data, &saved) == nil && policy.VoiceProvider(saved.Provider) && saved.validModels() {
 		v.settings = saved

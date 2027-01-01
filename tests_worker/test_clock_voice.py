@@ -176,6 +176,13 @@ class VoiceTests(unittest.TestCase):
             self.assertEqual(args[args.index("--model")+1], model)
             self.assertEqual(args[args.index("--effort")+1], "low")
 
+    def test_model_sonnet_medium(self):
+        for extra in ({}, {"vacuum": "on"}):
+            self.post("/interpret", dict(REQUEST, provider="claude", model="sonnet-medium", **extra))
+            args = self.record()[-2]
+            self.assertEqual(args[args.index("--model")+1], "sonnet")
+            self.assertEqual(args[args.index("--effort")+1], "medium")
+
     def test_model_invalid(self):
         for path, data in [("/warm", {}), ("/interpret", REQUEST)]:
             for provider, model in [("codex", "opus"), ("claude", "gpt-6-sol"), ("bad", "haiku"),

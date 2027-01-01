@@ -45,10 +45,11 @@ code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;
 </select></label>
 <label>Claude model<select name="claudeModel">
 <option value="haiku" {{if eq .ClaudeModel "haiku"}}selected{{end}}>Haiku</option>
-<option value="sonnet" {{if eq .ClaudeModel "sonnet"}}selected{{end}}>Sonnet</option>
+<option value="sonnet" {{if eq .ClaudeModel "sonnet"}}selected{{end}}>Sonnet · Low</option>
+<option value="sonnet-medium" {{if eq .ClaudeModel "sonnet-medium"}}selected{{end}}>Sonnet · Medium</option>
 <option value="opus" {{if eq .ClaudeModel "opus"}}selected{{end}}>Opus</option>
 </select></label>
-<p>Both providers use low effort. Stronger models may take longer and use more of your allowance. Save your choices before testing.</p>
+<p>Models use low effort unless you choose Sonnet Medium. Stronger models may take longer and use more of your allowance. Save your choices before testing.</p>
 <label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
 <label><input type="checkbox" name="vacuum" {{if .Vacuum}}checked{{end}}>Allow vacuum cleaning and docking</label>
 <label><input type="checkbox" name="fullVacuum" {{if .FullVacuum}}checked{{end}}>Also allow full vacuum control</label>

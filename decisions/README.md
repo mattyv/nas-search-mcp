@@ -1229,6 +1229,8 @@ TestVoiceVacuum reproduced the running-timer reply with real SQLite and a simula
 
 ## D097 — Choose a model per voice provider
 
-Parents can select a stronger model independently for Codex and Claude, including fallback and parent tests. Missing settings retain Luna and Haiku with low effort. The verified policy and the separate worker boundary reject unknown or mismatched models. Codex discards a prepared thread when the choice changes and checks the model before sending the transcript. Install the worker first so old clock requests still work during rollout.
+Parents can select a stronger model independently for Codex and Claude, including fallback and parent tests. Existing settings without model fields retain Luna and Haiku with low effort. New installations start with voice disabled and Sonnet Medium first, with Luna as fallback. The verified policy and the separate worker boundary reject unknown or mismatched models. Codex discards a prepared thread when the choice changes and checks the model before sending the transcript. Install the worker first so old clock requests still work during rollout.
 
 TestVoiceModelChoices initially found missing options and accepted a mismatched model. Three worker examples initially returned 400. After implementation, go test -race -count=1 -tags sqlite_fts5 ./cmd/routine-clock -run Voice and python3 -B -m unittest tests_worker.test_clock_voice passed with simulated providers. scripts/build-core.sh passed with 239, 1 and 208 verified and executable checks passing.
+
+Sonnet Medium first failed TestVoiceModelChoices and TestVoiceModelNewInstall and returned 400 in test_model_sonnet_medium. After adding the fixed preset, the same proof and Go commands passed, along with all 28 worker tests. Isolated live Sonnet Medium samples took 26 and 6 seconds on a busy NAS with an extended diagnostic deadline. Cold starts can exceed the normal 20-second window.

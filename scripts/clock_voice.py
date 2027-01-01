@@ -28,9 +28,15 @@ LOGIN_LIFETIME = 600
 MAX_BODY = 4096
 MAX_OUTPUT = 1024 * 1024
 # Wire enums. The first entry preserves requests from older clocks.
+CLAUDE_PRESETS = {
+    "haiku": ("haiku", "low"),
+    "sonnet": ("sonnet", "low"),
+    "sonnet-medium": ("sonnet", "medium"),
+    "opus": ("opus", "low"),
+}
 MODELS = {
     "codex": ("gpt-6-luna", "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"),
-    "claude": ("haiku", "sonnet", "opus"),
+    "claude": tuple(CLAUDE_PRESETS),
 }
 PROVIDERS = tuple(MODELS)
 CODEX_URL = "https://auth.openai.com/codex/device"
@@ -139,7 +145,9 @@ class Worker:
         prompt = json.dumps(data)
         if provider == "claude":
             instructions = VACUUM_POLICY if vacuum else POLICY
-            with self.spawn(provider, [*CLAUDE_ARGS, "--model", model, "--system-prompt", instructions]) as cli:
+            alias, effort = CLAUDE_PRESETS[model]
+            args = [*CLAUDE_ARGS, "--model", alias, "--effort", effort, "--system-prompt", instructions]
+            with self.spawn(provider, args) as cli:
                 return claude_response(cli.complete(deadline, prompt), vacuum)
         try:
             return self.app_server(deadline).interpret(prompt, deadline, model, vacuum)
@@ -232,7 +240,7 @@ class Worker:
 # CLI protocol adapters. Only structured output crosses back into the clock.
 LOGIN_ARGS = {"codex": ["login", "--device-auth"], "claude": ["auth", "login", "--claudeai"]}
 CLAUDE_ARGS = [
-    "-p", "--effort", "low", "--no-session-persistence",
+    "-p", "--no-session-persistence",
     "--restricted", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
     "--setting-sources", "", "--output-format", "json",
 ]

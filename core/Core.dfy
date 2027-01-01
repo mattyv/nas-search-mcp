@@ -13,7 +13,7 @@ module Core {
   predicate ValidVoiceModel(provider:string, model:string)
   {
     (provider == "codex" && model in {"gpt-6-luna","gpt-6-sol","gpt-6-astra","gpt-6.1-sol","gpt-6.1-terra"}) ||
-    (provider == "claude" && model in {"haiku","sonnet","opus"})
+    (provider == "claude" && model in {"haiku","sonnet","sonnet-medium","opus"})
   }
 
   function VoiceModel(provider:string, codex:string, claude:string): (model:string)
