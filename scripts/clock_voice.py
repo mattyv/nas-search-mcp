@@ -27,8 +27,18 @@ LOGIN_SECONDS = 11
 LOGIN_LIFETIME = 600
 MAX_BODY = 4096
 MAX_OUTPUT = 1024 * 1024
-PROVIDERS = ("codex", "claude")
-CODEX_MODEL = "gpt-6-luna"
+# Wire enums. The first entry preserves requests from older clocks.
+CLAUDE_PRESETS = {
+    "haiku": ("haiku", "low"),
+    "sonnet": ("sonnet", "low"),
+    "sonnet-medium": ("sonnet", "medium"),
+    "opus": ("opus", "low"),
+}
+MODELS = {
+    "codex": ("gpt-6-luna", "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"),
+    "claude": tuple(CLAUDE_PRESETS),
+}
+PROVIDERS = tuple(MODELS)
 CODEX_URL = "https://auth.openai.com/codex/device"
 CLAUDE_URL = "https://claude.ai/oauth/authorize"
 ERROR = {"state": "error"}
@@ -120,12 +130,14 @@ class Worker:
     def dispatch(self, path, request):
         provider = request["provider"]
         if path == "/interpret":
-            return self.interpret(provider, request["text"], request["activity"], "vacuum" in request, request.get("vocabulary"))
+            return self.interpret(provider, request["text"], request["activity"], "vacuum" in request, request.get("vocabulary"),
+                                  model=request.get("model"))
         if path == "/warm":
-            return self.warm(provider)
+            return self.warm(provider, request.get("model"))
         return self.login(path, provider, request["actor"], request.get("code"))
 
-    def interpret(self, provider, text, activity, vacuum=False, vocabulary=None):
+    def interpret(self, provider, text, activity, vacuum=False, vocabulary=None, model=None):
+        model = model or MODELS[provider][0]
         deadline = time.monotonic() + (VACUUM_SECONDS if vacuum else INTERPRET_SECONDS)
         data = dict(text=text, activity=activity)
         if vacuum and vocabulary:
@@ -133,10 +145,12 @@ class Worker:
         prompt = json.dumps(data)
         if provider == "claude":
             instructions = VACUUM_POLICY if vacuum else POLICY
-            with self.spawn(provider, [*CLAUDE_ARGS, "--system-prompt", instructions]) as cli:
+            alias, effort = CLAUDE_PRESETS[model]
+            args = [*CLAUDE_ARGS, "--model", alias, "--effort", effort, "--system-prompt", instructions]
+            with self.spawn(provider, args) as cli:
                 return claude_response(cli.complete(deadline, prompt), vacuum)
         try:
-            return self.app_server(deadline).interpret(prompt, deadline, vacuum)
+            return self.app_server(deadline).interpret(prompt, deadline, model, vacuum)
         except Exception:
             self.stop_codex()
             raise
@@ -148,12 +162,12 @@ class Worker:
             self.codex.initialize(deadline)
         return self.codex
 
-    def warm(self, provider):
+    def warm(self, provider, model=None):
         deadline = time.monotonic() + LOGIN_SECONDS
         state = self.status(provider, deadline)
         if provider == "codex" and state["state"] == "connected":
             try:
-                self.app_server(deadline).prepare(deadline)
+                self.app_server(deadline).prepare(deadline, model or MODELS[provider][0])
             except Exception:
                 self.stop_codex()
                 raise
@@ -226,7 +240,7 @@ class Worker:
 # CLI protocol adapters. Only structured output crosses back into the clock.
 LOGIN_ARGS = {"codex": ["login", "--device-auth"], "claude": ["auth", "login", "--claudeai"]}
 CLAUDE_ARGS = [
-    "-p", "--model", "haiku", "--effort", "low", "--no-session-persistence",
+    "-p", "--no-session-persistence",
     "--restricted", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
     "--setting-sources", "", "--output-format", "json",
 ]
@@ -346,25 +360,29 @@ class Codex:
                   capabilities=dict(experimentalApi=True))
         self.cli.send(dict(method="initialized"))
 
-    def prepare(self, deadline):
+    def prepare(self, deadline, model):
+        if self.ready_thread is not None and self.ready_model != model:
+            self.call(deadline, "thread/unsubscribe", threadId=self.ready_thread)
+            self.ready_thread = None
         if self.ready_thread is None:
-            self.ready_thread = self.new_thread(deadline, POLICY)
+            self.ready_thread = self.new_thread(deadline, POLICY, model)
+            self.ready_model = model
 
-    def new_thread(self, deadline, instructions):
+    def new_thread(self, deadline, instructions, model):
         thread = self.call(
-            deadline, "thread/start", model=CODEX_MODEL, cwd=self.cli.cwd,
+            deadline, "thread/start", model=model, cwd=self.cli.cwd,
             ephemeral=True, sandbox="read-only", approvalPolicy="never",
             baseInstructions=instructions, environments=[], dynamicTools=[],
             allowProviderModelFallback=False, config={"model_reasoning_effort": "low"})
-        if thread["model"] != CODEX_MODEL:
+        if thread["model"] != model:
             raise ValueError
         return thread["thread"]["id"]
 
-    def interpret(self, prompt, deadline, vacuum=False):
+    def interpret(self, prompt, deadline, model, vacuum=False):
         if vacuum:
-            identity = self.new_thread(deadline, VACUUM_POLICY)
+            identity = self.new_thread(deadline, VACUUM_POLICY, model)
         else:
-            self.prepare(deadline)
+            self.prepare(deadline, model)
             identity, self.ready_thread = self.ready_thread, None
         start = self.call(deadline, "turn/start", threadId=identity, effort="low",
                           input=[dict(type="text", text=prompt)])
@@ -519,6 +537,8 @@ def decode(path, body):
     if not isinstance(request, dict):
         raise ValueError
     fields = FIELDS[path]
+    if path in ("/warm", "/interpret") and "model" in request:
+        fields = fields | {"model"}
     if path == "/interpret" and request.get("vacuum") == "on":
         fields = fields | {"vacuum"}
         if "vocabulary" in request:
@@ -527,6 +547,8 @@ def decode(path, body):
     if set(request) != fields:
         raise ValueError
     if request["provider"] not in PROVIDERS:
+        raise ValueError
+    if "model" in request and request["model"] not in MODELS[request["provider"]]:
         raise ValueError
     for field, value in request.items():
         maximum = {"code": 2048, "vocabulary": 3000}.get(field, 512)

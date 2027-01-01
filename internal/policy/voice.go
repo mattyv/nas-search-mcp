@@ -43,3 +43,7 @@ func RobotPermission(enabled bool, text, tool, action string) string {
 }
 
 func RobotBattery(text string) bool { return core.Companion_Default___.RobotBattery(voiceWords(text)) }
+
+func VoiceModel(provider, codex, claude string) string {
+	return dafny.SequenceVerbatimString(core.Companion_Default___.VoiceModel(str(provider), str(codex), str(claude)), false)
+}

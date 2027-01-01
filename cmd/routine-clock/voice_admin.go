@@ -36,6 +36,8 @@ func (v *voiceService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		status = v.adminAction(w, r, &view)
 	}
 	view.voiceSettings = v.current()
+	view.CodexModel = view.model("codex")
+	view.ClaudeModel = view.model("claude")
 	view.History = v.history()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
@@ -60,6 +62,11 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 	action := r.PostForm.Get("action")
 	if action == "save" {
 		s := voiceSettings{Enabled: r.PostForm.Get("enabled") == "on", Provider: provider, Vacuum: r.PostForm.Get("vacuum") == "on", FullVacuum: r.PostForm.Get("vacuum") == "on" && r.PostForm.Get("fullVacuum") == "on", Fallback: r.PostForm.Get("fallback") == "on"}
+		s.CodexModel = r.PostForm.Get("codexModel")
+		s.ClaudeModel = r.PostForm.Get("claudeModel")
+		if !s.validModels() {
+			return 400
+		}
 		if s.Enabled && !page.Ready {
 			return 503
 		}

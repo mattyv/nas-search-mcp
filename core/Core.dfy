@@ -10,6 +10,26 @@ module Core {
     ensures VoiceProvider(p) <==> p == "codex" || p == "claude"
   { p in {"codex","claude"} }
 
+  predicate ValidVoiceModel(provider:string, model:string)
+  {
+    (provider == "codex" && model in {"gpt-6-luna","gpt-6-sol","gpt-6-astra","gpt-6.1-sol","gpt-6.1-terra"}) ||
+    (provider == "claude" && model in {"haiku","sonnet","sonnet-medium","opus"})
+  }
+
+  function VoiceModel(provider:string, codex:string, claude:string): (model:string)
+    ensures model == "" || ValidVoiceModel(provider,model)
+    ensures provider == "codex" && codex == "" ==> model == "gpt-6-luna"
+    ensures provider == "claude" && claude == "" ==> model == "haiku"
+    ensures provider == "codex" && codex != "" ==> model == (if ValidVoiceModel(provider,codex) then codex else "")
+    ensures provider == "claude" && claude != "" ==> model == (if ValidVoiceModel(provider,claude) then claude else "")
+    ensures !VoiceProvider(provider) ==> model == ""
+  {
+    var requested := if provider == "codex" then codex else claude;
+    if !VoiceProvider(provider) then ""
+    else if requested == "" then (if provider == "codex" then "gpt-6-luna" else "haiku")
+    else if ValidVoiceModel(provider,requested) then requested else ""
+  }
+
   function VoiceFallback(primary: string, enabled: bool, failed: bool): (next: string)
     ensures next != "" <==> enabled && failed && VoiceProvider(primary)
     ensures next != "" ==> VoiceProvider(next) && next != primary

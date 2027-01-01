@@ -26,12 +26,18 @@ func allowVoiceResponse(w http.ResponseWriter, budget time.Duration) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(budget + 3*time.Second))
 }
 
+func (s voiceSettings) model(provider string) string {
+	return policy.VoiceModel(provider, s.CodexModel, s.ClaudeModel)
+}
+func (s voiceSettings) validModels() bool { return s.model("codex") != "" && s.model("claude") != "" }
+
 type voiceSettings struct {
-	Enabled    bool
-	Provider   string
-	Fallback   bool
-	Vacuum     bool
-	FullVacuum bool
+	CodexModel, ClaudeModel string
+	Enabled                 bool
+	Provider                string
+	Fallback                bool
+	Vacuum                  bool
+	FullVacuum              bool
 }
 type voiceService struct {
 	store              *routine.Store
@@ -72,9 +78,9 @@ func workerEndpoint() string {
 func newVoice(store *routine.Store, path string) *voiceService {
 	v := &voiceService{store: store, path: path + ".voice", endpoint: workerEndpoint(),
 		client:   &http.Client{Transport: &http.Transport{Proxy: nil, MaxConnsPerHost: 3, IdleConnTimeout: 30 * time.Second}, Timeout: voiceAttempt, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		settings: voiceSettings{Provider: "codex", Fallback: true}, busy: make(chan struct{}, 1)}
+		settings: voiceSettings{Provider: "claude", ClaudeModel: "sonnet-medium", Fallback: true}, busy: make(chan struct{}, 1)}
 	var saved voiceSettings
-	if data, err := os.ReadFile(v.path + ".json"); err == nil && json.Unmarshal(data, &saved) == nil && policy.VoiceProvider(saved.Provider) {
+	if data, err := os.ReadFile(v.path + ".json"); err == nil && json.Unmarshal(data, &saved) == nil && policy.VoiceProvider(saved.Provider) && saved.validModels() {
 		v.settings = saved
 	}
 	return v
@@ -180,6 +186,7 @@ func (v *voiceService) interpret(ctx context.Context, provider string, entry *vo
 	var out interpretation
 	data := map[string]string{"provider": provider, "text": entry.Transcript, "activity": activity}
 	settings := v.current()
+	data["model"] = settings.model(provider)
 	if settings.Vacuum && settings.FullVacuum && (entry.robot != nil || policy.RobotMention(entry.Transcript)) {
 		data["vacuum"] = "on"
 		if entry.robot != nil && entry.robot.vocabulary != "" {
@@ -187,7 +194,7 @@ func (v *voiceService) interpret(ctx context.Context, provider string, entry *vo
 		}
 	}
 	err := v.call(ctx, "/interpret", data, &out)
-	entry.attempt(provider, start, err)
+	entry.attempt(provider, data["model"], start, err)
 	return out, err
 }
 func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voiceEntry, activity string) (interpretation, error) {
@@ -213,5 +220,5 @@ func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voic
 
 func (v *voiceService) warm(ctx context.Context, provider string) bool {
 	var state loginResponse
-	return v.call(ctx, "/warm", map[string]string{"provider": provider}, &state) == nil && state.State == "connected"
+	return v.call(ctx, "/warm", map[string]string{"provider": provider, "model": v.current().model(provider)}, &state) == nil && state.State == "connected"
 }

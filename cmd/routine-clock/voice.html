@@ -34,8 +34,22 @@ code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;
 <form action="/voice" method="post"><fieldset {{if not .Ready}}disabled{{end}}>
 <label><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}>Show hold-to-talk on the clock</label>
 <label>First choice<select name="provider">
-<option value="codex" {{if eq .Provider "codex"}}selected{{end}}>Codex · GPT-6 Luna · Low</option>
-<option value="claude" {{if eq .Provider "claude"}}selected{{end}}>Claude · Haiku · Low</option></select></label>
+<option value="codex" {{if eq .Provider "codex"}}selected{{end}}>Codex</option>
+<option value="claude" {{if eq .Provider "claude"}}selected{{end}}>Claude</option></select></label>
+<label>Codex model<select name="codexModel">
+<option value="gpt-6-luna" {{if eq .CodexModel "gpt-6-luna"}}selected{{end}}>GPT-6 Luna</option>
+<option value="gpt-6-sol" {{if eq .CodexModel "gpt-6-sol"}}selected{{end}}>GPT-6 Sol</option>
+<option value="gpt-6-astra" {{if eq .CodexModel "gpt-6-astra"}}selected{{end}}>GPT-6 Astra</option>
+<option value="gpt-6.1-sol" {{if eq .CodexModel "gpt-6.1-sol"}}selected{{end}}>GPT-6.1 Sol</option>
+<option value="gpt-6.1-terra" {{if eq .CodexModel "gpt-6.1-terra"}}selected{{end}}>GPT-6.1 Terra</option>
+</select></label>
+<label>Claude model<select name="claudeModel">
+<option value="haiku" {{if eq .ClaudeModel "haiku"}}selected{{end}}>Haiku</option>
+<option value="sonnet" {{if eq .ClaudeModel "sonnet"}}selected{{end}}>Sonnet · Low</option>
+<option value="sonnet-medium" {{if eq .ClaudeModel "sonnet-medium"}}selected{{end}}>Sonnet · Medium</option>
+<option value="opus" {{if eq .ClaudeModel "opus"}}selected{{end}}>Opus</option>
+</select></label>
+<p>Models use low effort unless you choose Sonnet Medium. Stronger models may take longer and use more of your allowance. Save your choices before testing.</p>
 <label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
 <label><input type="checkbox" name="vacuum" {{if .Vacuum}}checked{{end}}>Allow vacuum cleaning and docking</label>
 <label><input type="checkbox" name="fullVacuum" {{if .FullVacuum}}checked{{end}}>Also allow full vacuum control</label>
