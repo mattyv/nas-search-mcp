@@ -51,7 +51,7 @@ func Open(path string, now func() time.Time) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema + ";" + plannerSchema); err != nil {
+	if _, err = db.Exec(schema + ";" + plannerSchema + ";CREATE TABLE IF NOT EXISTS routine_vacuum_requests (command_id TEXT PRIMARY KEY)"); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -205,4 +205,14 @@ func validWireFields(c Command) bool {
 }
 func field(s string, limit int) bool {
 	return len(s) > 0 && len(s) <= limit && strings.TrimSpace(s) == s && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
+}
+
+// ClaimVacuum stores only request IDs, separate from timer revisions.
+func (s *Store) ClaimVacuum(ctx context.Context, id string) (bool, error) {
+	r, err := s.db.ExecContext(ctx, "INSERT INTO routine_vacuum_requests(command_id) VALUES(?) ON CONFLICT(command_id) DO NOTHING", id)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n == 1, err
 }

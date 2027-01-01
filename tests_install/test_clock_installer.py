@@ -56,6 +56,7 @@ def test_isolated_update_rolls_back(failure):
 def test_container_planner_mount(tmp_path, monkeypatch):
     service = installer.Clock.__new__(installer.Clock)
     service.root, service.image = tmp_path, IMAGE
+    service.vacuum = False
     service.data, service.tablets = tmp_path/'data', tmp_path/'tablets'
     calls = []
     monkeypatch.setattr(installer, 'docker', lambda *args: calls.append(args))
@@ -67,3 +68,25 @@ def test_container_planner_mount(tmp_path, monkeypatch):
     service.start()
     assert setting in calls[2]
     assert 'type=bind,src=' + str(ipc) + ',dst=/planner-ipc' in calls[2]
+
+
+def test_vacuum_mount_is_opt_in_read_only_and_separate(tmp_path, monkeypatch):
+    service = installer.Clock.__new__(installer.Clock)
+    service.root, service.image = tmp_path, IMAGE
+    service.vacuum = False
+    service.data, service.tablets = tmp_path/'data', tmp_path/'tablets'
+    calls = []
+    monkeypatch.setattr(installer, 'docker', lambda *args: calls.append(args))
+    ipc = tmp_path / 'vacuum-ipc'
+    ipc.mkdir()
+    service.start()
+    assert '/clock-vacuum' not in ' '.join(calls[0])
+    service.vacuum = True
+    service.start()
+    assert f'type=bind,src={ipc},dst=/clock-vacuum,readonly' in calls[2]
+    assert 'ROUTINE_VACUUM_SOCKET=/clock-vacuum/control.sock' in calls[2]
+    assert '/data/vacuum-ipc' not in ' '.join(calls[2])
+    ipc.rmdir()
+    ipc.symlink_to(tmp_path)
+    with pytest.raises(ValueError):
+        service.start()

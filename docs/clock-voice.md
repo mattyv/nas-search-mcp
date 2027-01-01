@@ -34,3 +34,11 @@ To roll back, disable voice and save, stop the worker and disable its startup ta
 ## Diagnosing a missing confirmation
 
 Open **Voice controls → Recent requests** and refresh after the request finishes. The NAS keeps the last 30 authenticated tablet attempts and parent tests in a private file beside the database. Both parents can see the words Android sent, the device label, Hong Kong time, elapsed time, each provider attempt and the result. Shared tablet credentials give both tablets the same label. Audio, raw provider responses, sign-in forms and credentials are excluded. A request that never reached the authenticated handler cannot appear. If you see Applied, check the clock before repeating the command. Logging failures do not prevent timer updates.
+
+## Optional vacuum control
+
+With the NAS vacuum service enabled, update the voice worker and restart it, then deploy the matching NAS and clock release. The NAS installer wires the dedicated socket automatically. A standalone clock reinstall needs the same --vacuum option to retain that connection.
+
+In **Voice controls**, check **Allow vacuum cleaning and docking** and save. Anyone using the microphone on either paired tablet can now ask “Please start the robot vacuum” or “Send the vacuum back to the dock”. Mention the vacuum explicitly. Room selection, steering, maps and settings are unavailable. To turn it off, clear that checkbox and save.
+
+An acceptance means the vacuum service accepted the command. If the clock cannot confirm, check the vacuum before speaking again. Each new utterance is a new request.

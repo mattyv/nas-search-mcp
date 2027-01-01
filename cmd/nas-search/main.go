@@ -200,6 +200,11 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	stopClockVacuum, err := serveClockVacuum(stdio)
+	if err != nil {
+		log.Fatalf("clock vacuum connection failed: %v", err)
+	}
+	defer stopClockVacuum()
 	notifier, err := configuredVacuumNotifier()
 	if err != nil {
 		log.Fatalf("vacuum notifications invalid: %v", err)

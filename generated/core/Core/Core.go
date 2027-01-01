@@ -80,6 +80,38 @@ func (_static *CompanionStruct_Default___) VoiceAction(action _dafny.Sequence, n
 		return _dafny.UnicodeSeqOfUtf8Bytes("clarify")
 	}
 }
+func (_static *CompanionStruct_Default___) VoiceVacuumWords(words _dafny.Sequence, verbs _dafny.Set) bool {
+	return (((_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("vacuum"))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("robot")))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("hoover")))) && (_dafny.Quantifier((words).UniqueElements(), true, func(_forall_var_0 _dafny.Sequence) bool {
+		var _0_w _dafny.Sequence
+		_0_w = interface{}(_forall_var_0).(_dafny.Sequence)
+		return !(_dafny.Companion_Sequence_.Contains(words, _0_w)) || (((verbs).Contains(_0_w)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("vacuum"), _dafny.UnicodeSeqOfUtf8Bytes("robot"), _dafny.UnicodeSeqOfUtf8Bytes("hoover"), _dafny.UnicodeSeqOfUtf8Bytes("the"), _dafny.UnicodeSeqOfUtf8Bytes("our"), _dafny.UnicodeSeqOfUtf8Bytes("my"), _dafny.UnicodeSeqOfUtf8Bytes("please"), _dafny.UnicodeSeqOfUtf8Bytes("can"), _dafny.UnicodeSeqOfUtf8Bytes("could"), _dafny.UnicodeSeqOfUtf8Bytes("would"), _dafny.UnicodeSeqOfUtf8Bytes("you"), _dafny.UnicodeSeqOfUtf8Bytes("now"), _dafny.UnicodeSeqOfUtf8Bytes("to"), _dafny.UnicodeSeqOfUtf8Bytes("get"), _dafny.UnicodeSeqOfUtf8Bytes("go"), _dafny.UnicodeSeqOfUtf8Bytes("ahead"), _dafny.UnicodeSeqOfUtf8Bytes("and"), _dafny.UnicodeSeqOfUtf8Bytes("hey"), _dafny.UnicodeSeqOfUtf8Bytes("for"), _dafny.UnicodeSeqOfUtf8Bytes("me"), _dafny.UnicodeSeqOfUtf8Bytes("your"), _dafny.UnicodeSeqOfUtf8Bytes("its"), _dafny.UnicodeSeqOfUtf8Bytes("a"), _dafny.UnicodeSeqOfUtf8Bytes("it"))).Contains(_0_w)))
+	}))
+}
+func (_static *CompanionStruct_Default___) VoiceClean(words _dafny.Sequence) bool {
+	return (Companion_Default___.VoiceVacuumWords(words, _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("start"), _dafny.UnicodeSeqOfUtf8Bytes("clean"), _dafny.UnicodeSeqOfUtf8Bytes("cleaning"), _dafny.UnicodeSeqOfUtf8Bytes("run"), _dafny.UnicodeSeqOfUtf8Bytes("begin"), _dafny.UnicodeSeqOfUtf8Bytes("whole"), _dafny.UnicodeSeqOfUtf8Bytes("house"), _dafny.UnicodeSeqOfUtf8Bytes("home"), _dafny.UnicodeSeqOfUtf8Bytes("floor"), _dafny.UnicodeSeqOfUtf8Bytes("everywhere"), _dafny.UnicodeSeqOfUtf8Bytes("floors"), _dafny.UnicodeSeqOfUtf8Bytes("sweep"), _dafny.UnicodeSeqOfUtf8Bytes("vacuuming")))) && (_dafny.Quantifier((words).UniqueElements(), false, func(_exists_var_0 _dafny.Sequence) bool {
+		var _0_w _dafny.Sequence
+		_0_w = interface{}(_exists_var_0).(_dafny.Sequence)
+		return (_dafny.Companion_Sequence_.Contains(words, _0_w)) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("start"), _dafny.UnicodeSeqOfUtf8Bytes("clean"), _dafny.UnicodeSeqOfUtf8Bytes("cleaning"), _dafny.UnicodeSeqOfUtf8Bytes("run"), _dafny.UnicodeSeqOfUtf8Bytes("begin"), _dafny.UnicodeSeqOfUtf8Bytes("sweep"), _dafny.UnicodeSeqOfUtf8Bytes("vacuuming"))).Contains(_0_w))
+	}))
+}
+func (_static *CompanionStruct_Default___) VoiceDock(words _dafny.Sequence) bool {
+	return (Companion_Default___.VoiceVacuumWords(words, _dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("dock"), _dafny.UnicodeSeqOfUtf8Bytes("send"), _dafny.UnicodeSeqOfUtf8Bytes("return"), _dafny.UnicodeSeqOfUtf8Bytes("back"), _dafny.UnicodeSeqOfUtf8Bytes("home"), _dafny.UnicodeSeqOfUtf8Bytes("charger"), _dafny.UnicodeSeqOfUtf8Bytes("charge"), _dafny.UnicodeSeqOfUtf8Bytes("base"), _dafny.UnicodeSeqOfUtf8Bytes("station"), _dafny.UnicodeSeqOfUtf8Bytes("charging")))) && (_dafny.Quantifier((words).UniqueElements(), false, func(_exists_var_0 _dafny.Sequence) bool {
+		var _0_w _dafny.Sequence
+		_0_w = interface{}(_exists_var_0).(_dafny.Sequence)
+		return (_dafny.Companion_Sequence_.Contains(words, _0_w)) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("dock"), _dafny.UnicodeSeqOfUtf8Bytes("back"), _dafny.UnicodeSeqOfUtf8Bytes("home"), _dafny.UnicodeSeqOfUtf8Bytes("return"), _dafny.UnicodeSeqOfUtf8Bytes("charger"), _dafny.UnicodeSeqOfUtf8Bytes("base"), _dafny.UnicodeSeqOfUtf8Bytes("charge"))).Contains(_0_w))
+	}))
+}
+func (_static *CompanionStruct_Default___) VoiceVacuum(allowed bool, action _dafny.Sequence, name _dafny.Sequence, minutes _dafny.Int, words _dafny.Sequence) _dafny.Sequence {
+	if ((!(allowed)) || (!_dafny.Companion_Sequence_.Equal(name, _dafny.UnicodeSeqOfUtf8Bytes("")))) || ((minutes).Sign() != 0) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("")
+	} else if (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("vacuum_start"))) && (Companion_Default___.VoiceClean(words)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("start")
+	} else if (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("vacuum_dock"))) && (Companion_Default___.VoiceDock(words)) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("dock")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("")
+	}
+}
 func (_static *CompanionStruct_Default___) TermAt(text _dafny.Sequence, term _dafny.Sequence, start _dafny.Int) bool {
 	return _dafny.Companion_Sequence_.Equal((text).Subsequence((start).Uint32(), ((start).Plus(_dafny.IntOfUint32((term).Cardinality()))).Uint32()), term)
 }

@@ -30,6 +30,7 @@ type voiceSettings struct {
 	Enabled  bool
 	Provider string
 	Fallback bool
+	Vacuum   bool
 }
 type voiceService struct {
 	store              *routine.Store

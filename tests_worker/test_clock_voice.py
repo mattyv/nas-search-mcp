@@ -58,11 +58,13 @@ if 'login' in args:
         (base / 'signed').touch()
     sys.exit(0)
 answer = '{"action":"extend","name":"TV time","minutes":5}'
+def reply():
+    return (base / 'reply').read_text() if marked('reply') else answer
 if marked('invalid'): answer = '{"action":"start","name":"TV time","minutes":false}'
 if marked('timeout'): time.sleep(5.5)
 if '-p' in args:
     record(json.loads(sys.stdin.read()))
-    emit(type="result",is_error=False,result=answer)
+    emit(type="result",is_error=False,result=reply())
     sys.exit(0)
 assert 'app-server' in args
 for line in sys.stdin:
@@ -78,7 +80,7 @@ for line in sys.stdin:
         if marked('tool'):
             emit(id=789,method='item/commandExecution/requestApproval',params={})
         emit(method='item/completed',params={'threadId':'old','item':{'type':'agentMessage','text':'stale'}})
-        emit(method='item/completed',params={'threadId':tid,'turnId':'current','item':{'type':'agentMessage','text':answer}})
+        emit(method='item/completed',params={'threadId':tid,'turnId':'current','item':{'type':'agentMessage','text':reply()}})
         emit(method='turn/completed',params={'threadId':tid,'turn':{'id':'current','status':'completed'}})
     else: emit(id=msg['id'],result={})
 """
@@ -164,6 +166,24 @@ class VoiceTests(unittest.TestCase):
             self.assertIn(flag,args)
         for flag, value in [("--model","haiku"),("--effort","low"),("--tools","")]:
             self.assertEqual(args[args.index(flag)+1], value)
+
+    def test_vacuum_intents_from_both_providers_are_parameterless(self):
+        for action, text in [("vacuum_start", "Please run the vacuum"),
+                             ("vacuum_dock", "Send the robot vacuum back to its dock")]:
+            intent = dict(action=action, name="", minutes=0)
+            (self.root / "reply").write_text(json.dumps(intent))
+            for provider in ("claude", "codex"):
+                with self.subTest(provider=provider, action=action):
+                    request = dict(REQUEST, provider=provider, text=text)
+                    self.assertEqual(self.post("/interpret", request), intent)
+
+    def test_reject_vacuum_parameters_and_unknown_commands(self):
+        for action in ("vacuum_start", "vacuum_dock"):
+            intent = dict(action=action, name="", minutes=0)
+            for extra in (dict(name="Kitchen"), dict(minutes=1), dict(minutes=False),
+                          dict(action="vacuum_drive"), dict(rooms=[1])):
+                with self.subTest(action=action, extra=extra), self.assertRaises(ValueError):
+                    voice.parse_intent(json.dumps(dict(intent, **extra)))
 
     def test_accepts_slow_provider_without_retry(self):
         (self.root / "timeout").touch()
