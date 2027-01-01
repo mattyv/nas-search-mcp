@@ -20,6 +20,7 @@ var voiceTemplate = template.Must(template.New("voice").Parse(voiceHTML))
 
 type loginResponse struct{ State, URL, Code string }
 type voiceView struct {
+	History voiceHistory
 	voiceSettings
 	Ready                                    bool
 	Message, LoginProvider, Link, DeviceCode string
@@ -35,6 +36,7 @@ func (v *voiceService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		status = v.adminAction(w, r, &view)
 	}
 	view.voiceSettings = v.current()
+	view.History = v.history()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	voiceTemplate.Execute(w, view)
@@ -78,15 +80,19 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 	}
 	if action == "test" {
 		start := time.Now()
-		reply, err := v.interpret(r.Context(), provider, "Set a TV timer for twenty minutes.", "")
+		entry := &voiceEntry{Started: start, Source: "Parent test", Transcript: "Set a TV timer for twenty minutes.", Outcome: "Test failed"}
+		defer v.record(r.Context(), entry)
+		reply, err := v.interpret(r.Context(), provider, entry, "")
 		if err != nil {
 			page.Message = "No response. Check the provider sign-in."
 			return 503
 		}
 		if reply.Action != "start" || reply.Minutes != 20 || reply.Name != "TV time" {
+			entry.Outcome = "Unexpected answer"
 			page.Message = "The provider answered but misunderstood the TV timer test."
 			return 200
 		}
+		entry.Outcome = "Test passed"
 		page.Message = fmt.Sprintf("TV time · 20 minutes · %.2f seconds. No timer started.", time.Since(start).Seconds())
 		return 200
 	}

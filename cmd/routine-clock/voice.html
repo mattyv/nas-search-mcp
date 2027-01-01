@@ -37,10 +37,20 @@ code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;
 <option value="codex" {{if eq .Provider "codex"}}selected{{end}}>Codex · GPT-6 Luna · Low</option>
 <option value="claude" {{if eq .Provider "claude"}}selected{{end}}>Claude · Haiku · Low</option></select></label>
 <label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
-<p>Android converts speech to text and may use an online recognition service. The NAS sends the words and current activity to the selected provider. Fallback allows both providers to receive them. Your account usage limits apply.</p>
+<p>Android converts speech to text and may use an online recognition service. The NAS sends the words and current activity to the selected provider. Fallback allows both providers to receive them. Both parents can read the last 30 transcripts in <a href="#history">Recent requests</a>. Your account usage limits apply.</p>
 <button class="primary" name="action" value="save">Save settings</button></fieldset></form></section>
 <p>Sign in with a household account. Signing in again changes the NAS account used by both tablets. Tests use a sample request and leave the clock alone.</p>
 {{template "account" "codex"}}{{template "account" "claude"}}
+<section id="history"><h2>Recent requests</h2>
+<p>The last 30 requests show what Android heard and how the NAS responded. Both parents can see these transcripts. No audio is stored. Times are in Hong Kong time.</p>
+<a href="/voice#history">Refresh history</a>
+{{if .History.Unavailable}}<p class="notice">History unavailable. Timer controls still work.</p>{{end}}
+{{range .History.Entries}}<article class="notice" data-voice-entry>
+<small>{{.LocalTime}} · {{.Source}}</small>
+{{if .Transcript}}<p>“{{.Transcript}}”</p>{{end}}
+<strong>{{.Outcome}} · {{.Elapsed}}</strong>
+{{range .Attempts}}<div><small>{{.}}</small></div>{{end}}
+</article>{{else}}<p>No requests recorded yet.</p>{{end}}</section>
 </main></body></html>
 {{define "account"}}<section><h2>{{if eq . "codex"}}Codex{{else}}Claude{{end}}</h2>
 <form method="post" action="/voice"><input type="hidden" name="provider" value="{{.}}">
