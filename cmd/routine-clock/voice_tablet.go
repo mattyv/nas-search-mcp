@@ -1,0 +1,140 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"mime"
+	"net/http"
+	"strings"
+	"unicode"
+
+	"github.com/mattyv/nas-search-mcp/internal/policy"
+	"github.com/mattyv/nas-search-mcp/internal/routine"
+	"github.com/mattyv/nas-search-mcp/internal/routinecommand"
+)
+
+func (v *voiceService) tablet(instance, device string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			http.Error(w, "POST required", 405)
+			return
+		}
+		settings := v.current()
+		if !settings.Enabled || v.token() == "" {
+			http.Error(w, "Voice disabled", 403)
+			return
+		}
+		media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if media != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
+			http.Error(w, "Expected JSON", 415)
+			return
+		}
+		req, ok := routinecommand.DecodeVoice(http.MaxBytesReader(w, r.Body, 4096))
+		if !ok {
+			http.Error(w, "Invalid voice request", 400)
+			return
+		}
+		if req.Instance != instance {
+			http.Error(w, "Refresh clock", 409)
+			return
+		}
+		select {
+		case v.busy <- struct{}{}:
+			defer func() { <-v.busy }()
+		default:
+			http.Error(w, "Voice busy", 429)
+			return
+		}
+		reply, status := v.process(r.Context(), settings, device, req)
+		if status != 200 {
+			http.Error(w, "Check the clock and try again.", status)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(struct {
+			Version int    `json:"version"`
+			Reply   string `json:"reply"`
+		}{1, reply})
+	})
+}
+
+func (v *voiceService) process(ctx context.Context, s voiceSettings, device string, req routinecommand.VoiceRequest) (string, int) {
+	before, err := v.store.Snapshot(ctx)
+	if err != nil {
+		return "", 503
+	}
+	if before.Revision != req.Expected {
+		return "", 409
+	}
+	current := ""
+	if before.Current != nil {
+		current = before.Current.Plan.Name
+	}
+	intent, err := v.resolve(ctx, s, req.Text, current)
+	if err != nil {
+		return "", 503
+	}
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	if ctx.Err() != nil || v.settings != s || v.token() == "" {
+		return "", 409
+	}
+	state, err := v.store.Snapshot(ctx)
+	if err != nil {
+		return "", 503
+	}
+	if state.Revision != req.Expected {
+		return "", 409
+	}
+	action := policy.VoiceAction(intent.Action, intent.Name, intent.Minutes, current)
+	cmd := routine.Command{ID: "voice-" + req.CommandID, Actor: "Voice on " + device, Device: "clock-voice", Choice: action, Expected: req.Expected}
+	switch action {
+	case "query":
+		if state.Current == nil {
+			return "No timer is running.", 200
+		}
+		_, mins := policy.Countdown(state.Now, state.Current.Ends)
+		return fmt.Sprintf("%s left for %s.", minuteWords(int64(mins)), state.Current.Plan.Name), 200
+	case "start":
+		if strings.IndexFunc(intent.Name, unicode.IsControl) >= 0 {
+			return "Please say the activity and time again.", 200
+		}
+		cmd.Plan = routine.Plan{Name: intent.Name, Duration: intent.Minutes * 60000}
+		return voiceReceipt(fmt.Sprintf("%s for %s.", intent.Name, minuteWords(intent.Minutes)), func() (routine.Result, error) { return v.store.Apply(ctx, cmd) })
+	case "extend":
+		cmd.Plan.Duration = intent.Minutes * 60000
+		return voiceReceipt("Added "+minuteWords(intent.Minutes)+".", func() (routine.Result, error) { return v.store.Adjust(ctx, cmd) })
+	case "cancel":
+		return voiceReceipt("Timer stopped.", func() (routine.Result, error) { return v.store.Adjust(ctx, cmd) })
+	default:
+		if state.Current != nil {
+			return "A timer is running. What would you like to do?", 200
+		}
+		return "Which activity, and for how many minutes?", 200
+	}
+}
+
+func minuteWords(n int64) string {
+	if n == 1 {
+		return "1 minute"
+	}
+	return fmt.Sprintf("%d minutes", n)
+}
+func voiceReceipt(reply string, apply func() (routine.Result, error)) (string, int) {
+	result, err := apply()
+	if err != nil {
+		return "", 503
+	}
+	switch result.Status {
+	case "applied":
+		return reply, 200
+	case "overlap":
+		return "That would overlap a planned routine.", 200
+	case "invalid":
+		return "I can’t change that timer.", 200
+	default:
+		return "", 409
+	}
+}

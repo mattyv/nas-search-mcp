@@ -157,7 +157,7 @@ func (h *snapshot) submit(ctx context.Context, tx *sql.Tx, c Command) (Result, e
 			r.Status = "invalid"
 			return r, nil
 		}
-		if c.Device == "clock-mcp" {
+		if policy.ProtectPlannedSteps(c.Device) {
 			p, readErr := readPlanner(ctx, tx)
 			if readErr != nil {
 				return Result{}, readErr

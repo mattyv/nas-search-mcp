@@ -29,20 +29,20 @@ type Service interface {
 }
 
 type server struct {
-	service  Service
-	plans    plannerService
-	calendar CalendarService
-	google   GoogleLink
-	update   http.Handler
-	origin   string
-	parents  []string
+	service       Service
+	plans         plannerService
+	calendar      CalendarService
+	google        GoogleLink
+	update, voice http.Handler
+	origin        string
+	parents       []string
 }
 
 func New(service Service, origin string, parents []string) (http.Handler, error) {
-	return NewWithParentTools(service, origin, parents, nil, nil)
+	return NewWithParentTools(service, origin, parents, nil, nil, nil)
 }
 
-func NewWithParentTools(service Service, origin string, parents []string, google GoogleLink, update http.Handler) (http.Handler, error) {
+func NewWithParentTools(service Service, origin string, parents []string, google GoogleLink, update, voice http.Handler) (http.Handler, error) {
 	if service == nil || !validOrigin(origin) || len(parents) == 0 {
 		return nil, errors.New("routineweb requires a clock service, HTTPS origin and parent logins")
 	}
@@ -53,7 +53,7 @@ func NewWithParentTools(service Service, origin string, parents []string, google
 	}
 	plans, _ := service.(plannerService)
 	calendar, _ := service.(CalendarService)
-	return &server{update: update, google: google, service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
+	return &server{voice: voice, update: update, google: google, service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +67,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Parent access required.", 403)
 		return
 	}
-	if r.URL.Path == "/tablet-update" && s.update != nil {
+	tool := s.update
+	if r.URL.Path == "/voice" {
+		tool = s.voice
+	}
+	if (r.URL.Path == "/tablet-update" || r.URL.Path == "/voice") && tool != nil {
 		if r.Method != http.MethodPost && r.Method != http.MethodGet {
 			http.Error(w, "Unsupported method.", http.StatusMethodNotAllowed)
 			return
@@ -76,7 +80,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Use the clock page to make changes.", http.StatusForbidden)
 			return
 		}
-		s.update.ServeHTTP(w, r)
+		tool.ServeHTTP(w, r)
 		return
 	}
 	if r.URL.Path == "/calendar/google" && s.google != nil {
@@ -229,6 +233,7 @@ const PreviewOrigin = "https://preview.invalid"
 
 type page struct {
 	Preview    bool
+	HasVoice   bool
 	HasPlanner bool
 	routine.State
 	Pending *routine.Plan
@@ -237,6 +242,7 @@ type page struct {
 
 func (s *server) render(w http.ResponseWriter, status int, data page) {
 	data.Preview = s.origin == PreviewOrigin
+	data.HasVoice = s.voice != nil
 	data.HasPlanner = s.plans != nil
 	renderPage(w, status, screen, data)
 }

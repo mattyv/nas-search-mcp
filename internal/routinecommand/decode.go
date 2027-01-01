@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"io"
 	"regexp"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mattyv/nas-search-mcp/internal/routine"
@@ -75,4 +77,21 @@ func integer(value json.Token) (int64, bool) {
 	}
 	result, err := n.Int64()
 	return result, err == nil
+}
+
+type VoiceRequest struct {
+	Instance, CommandID, Text string
+	Expected                  int64
+}
+
+func DecodeVoice(body io.Reader) (VoiceRequest, bool) {
+	fields := readFields(body)
+	instance, _ := fields["instance"].(string)
+	id, _ := fields["commandId"].(string)
+	text, _ := fields["text"].(string)
+	rev, ok := integer(fields["expectedRevision"])
+	if len(fields) != 4 || instance == "" || !uuid.MatchString(id) || !ok || rev < 0 || strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > 240 || strings.IndexFunc(text, unicode.IsControl) >= 0 {
+		return VoiceRequest{}, false
+	}
+	return VoiceRequest{instance, strings.ToLower(id), strings.TrimSpace(text), rev}, true
 }

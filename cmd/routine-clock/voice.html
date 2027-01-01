@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice controls · Routine Clock</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;background:#0c1010;color:#f5f7f6;font:1rem/1.5 system-ui,sans-serif;margin:0}
+main{max-width:38rem;margin:auto;padding:1.5rem 1rem 4rem}
+h1,h2{letter-spacing:-.03em;margin:.5rem 0}h1{font-size:1.7rem}h2{font-size:1.18rem}
+a{color:#94e6d2}p{color:#bec9c7;margin:.35rem 0 1rem}
+section{border-top:1px solid #303937;padding:1rem 0}
+button,input,select{font:inherit;accent-color:#82dcc7}
+button,select,input[type=password]{background:#192623;color:inherit;border:1px solid #465c57;border-radius:.7rem;padding:.65rem .8rem;min-height:2.9rem}
+button{color:#94e6d2;font-weight:600;cursor:pointer}
+.primary{background:#82dcc7;color:#092921;border:none;width:100%}
+label{display:block;padding:.6rem 0}select,input[type=password]{display:block;width:100%;margin-top:.4rem}
+input[type=checkbox]{height:1.15rem;width:1.15rem;vertical-align:middle;margin-right:.5rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}.notice{padding:1rem;background:#192623;border-radius:.8rem;margin:1rem 0;overflow-wrap:anywhere}
+code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;margin:0;min-width:0}
+:focus-visible{outline:3px solid #ffc58d;outline-offset:3px}
+</style></head>
+<body><main><a href="/">← Live clock</a><h1>Voice controls</h1>
+<p>Hold the microphone on the clock and speak. Release to send. Anyone using a paired tablet can ask about a timer or start, extend or stop a quick timer.</p>
+{{if .Message}}<div class="notice" role="status">{{.Message}}
+{{if .Link}}
+<p><a target="_blank" rel="noopener noreferrer" href="{{.Link}}">Open secure sign-in ↗</a></p>
+<form action="/voice" method="post" autocomplete="off">
+<input type="hidden" name="provider" value="{{.LoginProvider}}">
+{{if eq .LoginProvider "codex"}}Enter this code only on the OpenAI page you opened. Keep it private.
+<code>{{.DeviceCode}}</code><button name="action" value="status">Check sign-in</button>
+{{else}}<label>Paste your one-time Claude code here<input type="password" name="code" maxlength="2048" autocomplete="off" required></label>
+<button name="action" value="finish">Finish sign-in</button>{{end}}
+</form>{{end}}</div>{{end}}
+{{if not .Ready}}<p class="notice">Voice is unavailable until the private NAS voice service is set up.</p>{{end}}
+<section><h2>Both tablets</h2>
+<form action="/voice" method="post"><fieldset {{if not .Ready}}disabled{{end}}>
+<label><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}>Show hold-to-talk on the clock</label>
+<label>First choice<select name="provider">
+<option value="codex" {{if eq .Provider "codex"}}selected{{end}}>Codex · GPT-6 Luna · Low</option>
+<option value="claude" {{if eq .Provider "claude"}}selected{{end}}>Claude · Haiku · Low</option></select></label>
+<label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
+<p>Android converts speech to text and may use an online recognition service. The NAS sends the words and current activity to the selected provider. Fallback allows both providers to receive them. Your account usage limits apply.</p>
+<button class="primary" name="action" value="save">Save settings</button></fieldset></form></section>
+<p>Sign in with a household account. Signing in again changes the NAS account used by both tablets. Tests use a sample request and leave the clock alone.</p>
+{{template "account" "codex"}}{{template "account" "claude"}}
+</main></body></html>
+{{define "account"}}<section><h2>{{if eq . "codex"}}Codex{{else}}Claude{{end}}</h2>
+<form method="post" action="/voice"><input type="hidden" name="provider" value="{{.}}">
+<div class="row"><button name="action" value="status">Check sign-in</button><button name="action" value="login">Sign in again</button><button name="action" value="test">Test timer</button></div></form></section>{{end}}

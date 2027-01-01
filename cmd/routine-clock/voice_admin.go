@@ -1,0 +1,152 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"fmt"
+	"html/template"
+	"mime"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/mattyv/nas-search-mcp/internal/policy"
+)
+
+//go:embed voice.html
+var voiceHTML string
+var voiceTemplate = template.Must(template.New("voice").Parse(voiceHTML))
+
+type loginResponse struct{ State, URL, Code string }
+type voiceView struct {
+	voiceSettings
+	Ready                                    bool
+	Message, LoginProvider, Link, DeviceCode string
+}
+
+func (v *voiceService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Inherit same-origin so browser form posts retain Origin. External sign-in links use noreferrer.
+	w.Header().Set("Cache-Control", "no-store")
+	view := voiceView{Ready: v.token() != ""}
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
+		status = v.adminAction(w, r, &view)
+	}
+	view.voiceSettings = v.current()
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	voiceTemplate.Execute(w, view)
+}
+
+func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page *voiceView) int {
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if media != "application/x-www-form-urlencoded" || r.ParseForm() != nil {
+		return 400
+	}
+	for _, values := range r.PostForm {
+		if len(values) != 1 {
+			return 400
+		}
+	}
+	provider := r.PostForm.Get("provider")
+	if !policy.VoiceProvider(provider) {
+		return 400
+	}
+	action := r.PostForm.Get("action")
+	if action == "save" {
+		s := voiceSettings{Enabled: r.PostForm.Get("enabled") == "on", Provider: provider, Fallback: r.PostForm.Get("fallback") == "on"}
+		if s.Enabled && !page.Ready {
+			return 503
+		}
+		if err := v.save(s); err != nil {
+			page.Message = "Settings could not be saved."
+			return 503
+		}
+		page.Message = "Settings saved."
+		if s.Enabled {
+			if !v.warm(r.Context(), provider) {
+				page.Message += " Check the selected provider’s connection before using voice."
+			}
+		}
+		return 200
+	}
+	if !page.Ready {
+		return 503
+	}
+	if action == "test" {
+		start := time.Now()
+		reply, err := v.interpret(r.Context(), provider, "Set a TV timer for twenty minutes.", "")
+		if err != nil {
+			page.Message = "No response. Check the provider sign-in."
+			return 503
+		}
+		if reply.Action != "start" || reply.Minutes != 20 || reply.Name != "TV time" {
+			page.Message = "The provider answered but misunderstood the TV timer test."
+			return 200
+		}
+		page.Message = fmt.Sprintf("TV time · 20 minutes · %.2f seconds. No timer started.", time.Since(start).Seconds())
+		return 200
+	}
+	return v.login(r, page, action, provider)
+}
+
+func (v *voiceService) login(r *http.Request, page *voiceView, action, provider string) int {
+	paths := map[string]string{"login": "/login/start", "status": "/login/status", "finish": "/login/finish"}
+	path := paths[action]
+	if path == "" {
+		return 400
+	}
+	body := map[string]string{"actor": r.Header.Get("Tailscale-User-Login"), "provider": provider}
+	if action == "finish" {
+		code := strings.TrimSpace(r.PostForm.Get("code"))
+		if provider != "claude" || code == "" || len(code) > 2048 {
+			return 400
+		}
+		body["code"] = code
+	}
+	var reply loginResponse
+	if v.call(r.Context(), path, body, &reply) != nil {
+		page.Message = "The voice service is unavailable."
+		return 503
+	}
+	page.Message = map[string]string{"codex": "Codex", "claude": "Claude"}[provider] + " · "
+	switch reply.State {
+	case "connected":
+		page.Message += "Connected"
+		if provider == "codex" && v.enabled() {
+			go v.warm(context.Background(), provider)
+		}
+	case "disconnected":
+		page.Message += "Signed out"
+	case "pending":
+		if !loginLink(provider, reply.URL) {
+			page.Message += "Waiting for sign-in. Check again shortly."
+			return 200
+		}
+		page.Message += "Finish signing in with your own account."
+		page.LoginProvider = provider
+		page.Link = reply.URL
+		if provider == "codex" {
+			page.DeviceCode = reply.Code
+		}
+	default:
+		page.Message += "Couldn’t sign in. Try again."
+	}
+	return 200
+}
+
+func loginLink(provider, raw string) bool {
+	link, err := url.Parse(raw)
+	if err != nil || link.Scheme != "https" || link.User != nil || link.Fragment != "" {
+		return false
+	}
+	switch provider {
+	case "codex":
+		return raw == "https://auth.openai.com/codex/device"
+	case "claude":
+		return link.Host == "claude.ai" && link.EscapedPath() == "/oauth/authorize" && link.RawQuery != ""
+	}
+	return false
+}

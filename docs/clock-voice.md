@@ -1,0 +1,32 @@
+# Voice controls
+
+Open **Voice controls** on the private parent page. Choose Codex (GPT-6 Luna, low effort) or Claude (Haiku, low effort). Use **Check sign-in** and **Test timer** for each. The test measures a sample twenty-minute TV request without starting anything. Enable hold-to-talk and save. Saving can take several seconds while the NAS prepares Codex.
+
+Hold the microphone on a connected tablet. Grant microphone permission on the first attempt, then hold again. Wait for **Listening…**, speak and release. Try “Can we watch telly for twenty minutes?”, “How long is left?”, “Give us five more minutes” or “Stop the timer”. Repeat the full request when asked to clarify. Only quick timers can be changed. The NAS checks the current clock before applying a change. If the tablet loses contact, check the clock before trying again. Requests are never queued for later.
+
+Anyone at a paired tablet can use this feature when enabled. Android prefers on-device English recognition but the system speech service may process audio online. The NAS receives the transcript and sends it and the current activity name to the chosen provider. Automatic fallback lets the other provider receive that input on failure. A clarification does not trigger fallback. The clock generates the final reply. Spoken replies need sound enabled and an installed offline English voice.
+
+## Reconnect an account
+
+Choose **Sign in again** in the provider section. Open the sign-in link and complete authorization yourself. For Codex enter the displayed code on the OpenAI site and return to **Check sign-in**. For Claude paste the one-time code into the private clock page and choose **Finish sign-in**. Never enter a provider password on the clock. The initiating parent has ten minutes to finish. This updates the account used by both tablets and any other use of the same NAS CLI profile. Use **Test timer** to confirm.
+
+## NAS setup
+
+Deploy the matching clock server and tablet version 0.5 or later. The worker runs outside the container under the non-root account that owns the signed-in executables in ~/bin/codex-nord and ~/bin/claude-nord. Keep the service on loopback. Its default port is 8086. Do not expose this port through the web proxy. The clock container uses host networking.
+
+1. Copy scripts/clock_voice.py into the private service account’s home. In that account create a new secret once. Keep it separate from tablet credentials.
+
+   ```sh
+   (umask 077 && python3 -I -c 'import secrets; open("voice.token","x").write(secrets.token_urlsafe(48))')
+   ```
+
+2. As the administrator, copy voice.token to the clock data directory alongside routine.sqlite3 under the name routine.sqlite3.voice.token. Set owner 65532 and mode 0600 on the copy. Leave the original with the service account and mode 0600. Keep both out of source control and logs.
+3. Launch the worker before the clock. For boot startup, schedule the same command as the service user with absolute paths in DSM Task Scheduler.
+
+   ```sh
+   python3 -I "$HOME/clock_voice.py" --token-file "$HOME/voice.token"
+   ```
+
+4. Verify both provider connections on the parent page. Enable voice only when ready. If the worker restarts separately, save settings again to prepare the model. The five-second limit per interpretation may reject cold requests.
+
+To roll back, disable voice and save, stop the worker and disable its startup task. Remove both token files when retiring it. The clock requires no database migration.

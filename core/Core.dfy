@@ -2,6 +2,37 @@ include "RoutineClock.dfy"
 include "RoutineSchedule.dfy"
 
 module Core {
+  predicate ProtectPlannedSteps(device: string)
+    ensures ProtectPlannedSteps(device) <==> device == "clock-mcp" || device == "clock-voice"
+  { device in {"clock-mcp","clock-voice"} }
+
+  predicate VoiceProvider(p: string)
+    ensures VoiceProvider(p) <==> p == "codex" || p == "claude"
+  { p in {"codex","claude"} }
+
+  function VoiceFallback(primary: string, enabled: bool, failed: bool): (next: string)
+    ensures next != "" <==> enabled && failed && VoiceProvider(primary)
+    ensures next != "" ==> VoiceProvider(next) && next != primary
+  {
+    if !enabled || !failed || !VoiceProvider(primary) then ""
+    else if primary == "codex" then "claude" else "codex"
+  }
+
+  function VoiceAction(action: string, name: string, minutes: int, current: string): (result: string)
+    ensures result in {"start","extend","cancel","query","clarify"}
+    ensures result == "start" <==> action == "start" && current == "" && RoutineMinutes(minutes) && 0 < |name| <= 48
+    ensures result == "extend" <==> action == "extend" && current != "" && (name == "" || name == current) && RoutineMinutes(minutes)
+    ensures result == "cancel" <==> action == "cancel" && current != "" && (name == "" || name == current) && minutes == 0
+    ensures result == "query" <==> action == "query" && minutes == 0
+  {
+    var matchesActive := current != "" && (name == current || name == "");
+    if action == "query" && minutes == 0 then "query"
+    else if action == "start" && current == "" && RoutineMinutes(minutes) && 1 <= |name| <= 48 then "start"
+    else if matchesActive && action == "cancel" && minutes == 0 then "cancel"
+    else if matchesActive && action == "extend" && RoutineMinutes(minutes) then "extend"
+    else "clarify"
+  }
+
   predicate TermAt(text: string, term: string, start: nat)
     requires start + |term| <= |text|
   { text[start..start+|term|] == term }
