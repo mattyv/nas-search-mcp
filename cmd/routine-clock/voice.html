@@ -38,7 +38,8 @@ code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;
 <option value="claude" {{if eq .Provider "claude"}}selected{{end}}>Claude · Haiku · Low</option></select></label>
 <label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
 <label><input type="checkbox" name="vacuum" {{if .Vacuum}}checked{{end}}>Allow vacuum cleaning and docking</label>
-<p>Anyone at a paired tablet can ask to start a whole-floor clean or send the vacuum to its dock. Say “Start the robot vacuum” or “Send the vacuum back to the dock”.</p>
+<label><input type="checkbox" name="fullVacuum" {{if .FullVacuum}}checked{{end}}>Also allow full vacuum control</label>
+<p>With both switches on, anyone using either tablet can control the vacuum, including settings, maps and child lock. For example, ask “Vacuum the kitchen twice” or “How much battery does the robot have?” For changes such as deleting maps, listen to the details and say “Confirm vacuum” within 30 seconds. No PIN is required.</p>
 <p>Android converts speech to text and may use an online recognition service. The NAS sends the words and current activity to the selected provider. Fallback allows both providers to receive them. Both parents can read the last 30 transcripts in <a href="#history">Recent requests</a>. Your account usage limits apply.</p>
 <button class="primary" name="action" value="save">Save settings</button></fieldset></form></section>
 <p>Sign in with a household account. Signing in again changes the NAS account used by both tablets. Tests use a sample request and leave the clock alone.</p>

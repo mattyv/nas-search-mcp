@@ -59,7 +59,7 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 	}
 	action := r.PostForm.Get("action")
 	if action == "save" {
-		s := voiceSettings{Enabled: r.PostForm.Get("enabled") == "on", Provider: provider, Vacuum: r.PostForm.Get("vacuum") == "on", Fallback: r.PostForm.Get("fallback") == "on"}
+		s := voiceSettings{Enabled: r.PostForm.Get("enabled") == "on", Provider: provider, Vacuum: r.PostForm.Get("vacuum") == "on", FullVacuum: r.PostForm.Get("vacuum") == "on" && r.PostForm.Get("fullVacuum") == "on", Fallback: r.PostForm.Get("fallback") == "on"}
 		if s.Enabled && !page.Ready {
 			return 503
 		}

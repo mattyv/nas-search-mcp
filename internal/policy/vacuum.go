@@ -175,3 +175,12 @@ func VacuumNewError(previous, current string) bool {
 func VacuumPartWorn(previous, current, threshold int) bool {
 	return core.Companion_Default___.VacuumPartWorn(dafny.IntOf(previous), dafny.IntOf(current), dafny.IntOf(threshold))
 }
+
+func VacuumUniqueID(ids []int) int {
+	return core.Companion_Default___.VacuumUniqueID(intSeq(ids)).Int()
+}
+
+func VacuumRoomCentre(bounds [4]int) [2]int {
+	point := core.Companion_Default___.VacuumRoomCentre(box(bounds))
+	return [2]int{(*point.IndexInt(0)).(dafny.Int).Int(), (*point.IndexInt(1)).(dafny.Int).Int()}
+}

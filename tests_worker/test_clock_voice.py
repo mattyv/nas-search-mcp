@@ -5,6 +5,7 @@ import http.client
 import io
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -184,6 +185,74 @@ class VoiceTests(unittest.TestCase):
                           dict(action="vacuum_drive"), dict(rooms=[1])):
                 with self.subTest(action=action, extra=extra), self.assertRaises(ValueError):
                     voice.parse_intent(json.dumps(dict(intent, **extra)))
+
+    def test_vacuum_catalogue_is_limited_to_explicit_requests(self):
+        (self.root / "signed").touch()
+        self.post("/warm", {"provider": "codex"})
+        args = dict(action="clean_rooms", room_names=["Kitchen"], repeats=2)
+        intent = dict(action="vacuum", name="", minutes=0, tool="vacuum_control", args=args)
+        (self.root / "reply").write_text(json.dumps(intent))
+        for provider in ("claude", "codex"):
+            with self.subTest(provider=provider):
+                request = dict(REQUEST, provider=provider, text="Run the vacuum in the kitchen twice")
+                self.assertEqual(self.post("/interpret", dict(request, vacuum="on")), intent)
+        (self.root / "reply").unlink()
+        self.assertEqual(self.post("/interpret", REQUEST), EXPECTED)
+        records = self.record()
+        threads = [r["params"] for r in records if isinstance(r, dict) and r.get("method") == "thread/start"]
+        turns = [r["params"]["threadId"] for r in records if isinstance(r, dict) and r.get("method") == "turn/start"]
+        self.assertEqual(len(threads), 2)
+        self.assertNotEqual(turns[0], turns[1])
+        self.assertNotIn("vacuum_control", threads[0]["baseInstructions"])
+        self.assertIn("vacuum_control", threads[1]["baseInstructions"])
+        self.assertEqual(threads[1]["dynamicTools"], [])
+        claude = next(r for r in records if isinstance(r, list) and "-p" in r)
+        self.assertEqual(claude[claude.index("--system-prompt")+1], threads[1]["baseInstructions"])
+        self.assertEqual(claude[claude.index("--tools")+1], "")
+
+    def test_vacuum_schema_rejected_without_server_flag(self):
+        (self.root / "reply").write_text(json.dumps(dict(
+            action="vacuum", name="", minutes=0, tool="vacuum_status", args={})))
+        for provider in ("claude", "codex"):
+            self.post("/interpret", dict(REQUEST, provider=provider), status=502)
+        for value in (False, 1, "off", "ON", "vacuum_status"):
+            self.post("/interpret", dict(REQUEST, vacuum=value), status=400)
+        self.post("/warm", dict(provider="codex", vacuum="on"), status=400)
+
+    def test_vacuum_wire_tool_names_match_registered_tools(self):
+        tools = Path(voice.__file__).resolve().parents[1] / "cmd/nas-search/vacuum_tools.go"
+        registered = set(re.findall(r'Name: "(vacuum_[a-z_]+)"', tools.read_text()))
+        self.assertEqual(len(registered), 25)
+        for tool in registered:
+            intent = dict(action="vacuum", name="", minutes=0, tool=tool, args={})
+            self.assertEqual(voice.parse_intent(json.dumps(intent), vacuum=True), intent)
+            self.assertIn(tool, voice.VACUUM_POLICY)
+
+    def test_vacuum_response_envelope_is_strict_and_bounded(self):
+        intent = dict(action="vacuum", name="", minutes=0, tool="vacuum_options", args={})
+        for extra in (dict(name="Room"), dict(minutes=1), dict(minutes=False), dict(args=[]),
+                      dict(tool="vacuum_reset"), dict(tool="search"), dict(tool=None),
+                      dict(action="start"), dict(extra="x"), dict(args={"n": float("nan")}),
+                      dict(args={"search": "é" * 1494})):
+            with self.subTest(fields=list(extra)), self.assertRaises(ValueError):
+                voice.parse_intent(json.dumps(dict(intent, **extra)), vacuum=True)
+        intent["args"] = {"search": "é" * 1493 + "x"}  # Exactly 3000 UTF-8 bytes.
+        self.assertEqual(voice.parse_intent(json.dumps(intent), vacuum=True), intent)
+        with self.assertRaises(ValueError):
+            voice.parse_intent(json.dumps(dict(intent, args={})).replace("{}", '{"x":1,"x":2}'), vacuum=True)
+        self.assertEqual(voice.parse_intent(json.dumps(EXPECTED), vacuum=True), EXPECTED)
+
+    def test_status_fields_are_read_only(self):
+        intent = dict(action="vacuum", name="", minutes=0, tool="vacuum_status",
+                      args={"state": False, "battery": True})
+        self.assertEqual(voice.parse_intent(json.dumps(intent), True)["args"], {})
+
+    def test_expanded_request_allows_cold_start(self):
+        with patch.object(self.worker, "app_server") as server:
+            started = time.monotonic()
+            self.worker.interpret("codex", "vacuum status", "", True)
+            budget = server.call_args.args[0] - started
+            self.assertTrue(30 <= budget < 31, budget)
 
     def test_accepts_slow_provider_without_retry(self):
         (self.root / "timeout").touch()

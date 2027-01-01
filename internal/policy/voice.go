@@ -21,10 +21,23 @@ func ProtectPlannedSteps(device string) bool {
 
 // Preserve words that disqualify a command, including negations and numbers.
 func VoiceVacuum(enabled bool, action, name string, minutes int64, text string) string {
+	return dafny.SequenceVerbatimString(core.Companion_Default___.VoiceVacuum(enabled, str(action), str(name), dafny.IntOfInt64(minutes), voiceWords(text)), false)
+}
+
+func voiceWords(text string) dafny.Sequence {
 	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return unicode.IsSpace(r) || unicode.IsPunct(r) })
 	values := make([]interface{}, len(words))
 	for i, w := range words {
 		values[i] = str(w)
 	}
-	return dafny.SequenceVerbatimString(core.Companion_Default___.VoiceVacuum(enabled, str(action), str(name), dafny.IntOfInt64(minutes), dafny.SeqOf(values...)), false)
+	return dafny.SeqOf(values...)
+}
+
+func RobotMention(text string) bool { return core.Companion_Default___.RobotMention(voiceWords(text)) }
+func RobotConfirm(text string) bool { return core.Companion_Default___.RobotConfirm(voiceWords(text)) }
+func RobotPending(valid, sameScope, sameRevision bool, ms int64) bool {
+	return core.Companion_Default___.RobotPending(valid, sameScope, sameRevision, dafny.IntOfInt64(ms))
+}
+func RobotPermission(enabled bool, text, tool, action string) string {
+	return dafny.SequenceVerbatimString(core.Companion_Default___.RobotPermission(enabled, voiceWords(text), str(tool), str(action)), false)
 }

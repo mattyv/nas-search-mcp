@@ -39,6 +39,10 @@ Open **Voice controls → Recent requests** and refresh after the request finish
 
 With the NAS vacuum service enabled, update the voice worker and restart it, then deploy the matching NAS and clock release. The NAS installer wires the dedicated socket automatically. A standalone clock reinstall needs the same --vacuum option to retain that connection.
 
-In **Voice controls**, check **Allow vacuum cleaning and docking** and save. Anyone using the microphone on either paired tablet can now ask “Please start the robot vacuum” or “Send the vacuum back to the dock”. Mention the vacuum explicitly. Room selection, steering, maps and settings are unavailable. To turn it off, clear that checkbox and save.
+In **Voice controls**, check **Allow vacuum cleaning and docking** and save. Anyone using the microphone on either paired tablet can now ask “Please start the robot vacuum” or “Send the vacuum back to the dock”. Mention the vacuum explicitly. Leave the second switch off to limit access to whole-floor cleaning and docking. Clear the first switch and save to disable vacuum control.
+
+**Also allow full vacuum control** lets anyone using either paired tablet, including children, use all 25 vacuum operations supported by the NAS. Try “Vacuum the kitchen twice” or “How much battery does the vacuum have?” Status queries and ordinary cleaning controls can run immediately. Changes to maps, child lock and other settings, steering and other advanced commands require a second utterance. Listen to the proposed action before saying “confirm vacuum” within 30 seconds. For map elements, the count describes a complete replacement of that type, including removal when zero. The clock cannot display photos or maps by voice. Camera access still depends on the existing vacuum configuration.
+
+Confirmation is shared across tablets with the same credential. It does not identify the speaker. Another accepted voice request, saving settings or a timer revision change invalidates the pending action.
 
 An acceptance means the vacuum service accepted the command. If the clock cannot confirm, check the vacuum before speaking again. Each new utterance is a new request.
