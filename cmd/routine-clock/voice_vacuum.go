@@ -51,10 +51,7 @@ func (v *voiceService) vacuumReply(ctx context.Context, settings voiceSettings, 
 }
 
 func sendVacuum(ctx context.Context, socket, action string) bool {
-	transport := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-	}}
-	client := &http.Client{Transport: transport, Timeout: 22 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := robotClient(socket)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://clock-vacuum/"+action, nil)
 	if err != nil {
 		return false
@@ -65,4 +62,10 @@ func sendVacuum(ctx context.Context, socket, action string) bool {
 	}
 	defer res.Body.Close()
 	return res.StatusCode == http.StatusNoContent
+}
+func robotClient(socket string) *http.Client {
+	transport := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}
+	return &http.Client{Transport: transport, Timeout: 22 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }

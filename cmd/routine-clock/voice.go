@@ -27,10 +27,11 @@ func allowVoiceResponse(w http.ResponseWriter, budget time.Duration) {
 }
 
 type voiceSettings struct {
-	Enabled  bool
-	Provider string
-	Fallback bool
-	Vacuum   bool
+	Enabled    bool
+	Provider   string
+	Fallback   bool
+	Vacuum     bool
+	FullVacuum bool
 }
 type voiceService struct {
 	store              *routine.Store
@@ -39,13 +40,16 @@ type voiceService struct {
 	mu                 sync.RWMutex
 	settings           voiceSettings
 	busy               chan struct{}
+	pendingRobot       *pendingRobot
 	historyMu          sync.Mutex
 	historyWriteFailed bool
 }
 type interpretation struct {
-	Action  string `json:"action"`
-	Name    string `json:"name"`
-	Minutes int64  `json:"minutes"`
+	Tool    string          `json:"tool"`
+	Args    json.RawMessage `json:"args"`
+	Action  string          `json:"action"`
+	Name    string          `json:"name"`
+	Minutes int64           `json:"minutes"`
 }
 
 var providerFailure = errors.New("provider failed")
@@ -101,6 +105,7 @@ func (v *voiceService) save(settings voiceSettings) error {
 	if err := writeVoiceFile(v.path+".json", settings); err != nil {
 		return err
 	}
+	v.pendingRobot = nil
 	v.settings = settings
 	return nil
 }
@@ -142,7 +147,13 @@ func (v *voiceService) call(ctx context.Context, path string, body any, result a
 	}
 	r.Header.Set("Authorization", "Bearer "+token)
 	r.Header.Set("Content-Type", "application/json")
-	res, err := v.client.Do(r)
+	client := v.client
+	if data, ok := body.(map[string]string); ok && path == "/interpret" && data["vacuum"] == "on" {
+		extended := *client
+		extended.Timeout = 32 * time.Second
+		client = &extended
+	}
+	res, err := client.Do(r)
 	if err != nil {
 		return err
 	}
@@ -165,11 +176,25 @@ func (v *voiceService) call(ctx context.Context, path string, body any, result a
 func (v *voiceService) interpret(ctx context.Context, provider string, entry *voiceEntry, activity string) (interpretation, error) {
 	start := time.Now()
 	var out interpretation
-	err := v.call(ctx, "/interpret", map[string]string{"provider": provider, "text": entry.Transcript, "activity": activity}, &out)
+	data := map[string]string{"provider": provider, "text": entry.Transcript, "activity": activity}
+	settings := v.current()
+	if settings.Vacuum && settings.FullVacuum && policy.RobotMention(entry.Transcript) {
+		data["vacuum"] = "on"
+	}
+	err := v.call(ctx, "/interpret", data, &out)
 	entry.attempt(provider, start, err)
 	return out, err
 }
 func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voiceEntry, activity string) (interpretation, error) {
+	if s.FullVacuum && s.Vacuum && policy.RobotBattery(entry.Transcript) {
+		return interpretation{Action: "vacuum", Tool: "vacuum_status", Args: json.RawMessage("{}")}, nil
+	}
+	// Leave time for the robot before the tablet stops listening.
+	if s.FullVacuum && s.Vacuum && policy.RobotMention(entry.Transcript) {
+		bounded, cancel := context.WithTimeout(ctx, 40*time.Second)
+		defer cancel()
+		ctx = bounded
+	}
 	out, err := v.interpret(ctx, s.Provider, entry, activity)
 	next := policy.VoiceFallback(s.Provider, s.Fallback, err != nil)
 	if next != "" && ctx.Err() == nil && v.current() == s {

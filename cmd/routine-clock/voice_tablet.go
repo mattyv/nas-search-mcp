@@ -77,6 +77,10 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	if before.Revision != req.Expected {
 		return "", 409
 	}
+	pending := v.takeRobot()
+	if policy.RobotConfirm(req.Text) {
+		return v.confirmRobot(ctx, s, entry, req, pending)
+	}
 	current := ""
 	if before.Current != nil {
 		current = before.Current.Plan.Name
@@ -85,8 +89,8 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	if err != nil {
 		return "", 503
 	}
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if ctx.Err() != nil || v.settings != s || v.token() == "" {
 		return "", 409
 	}
@@ -96,6 +100,9 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	}
 	if state.Revision != req.Expected {
 		return "", 409
+	}
+	if intent.Action == "vacuum" {
+		return v.robotReply(ctx, s, entry, req, intent)
 	}
 	if intent.Action == "vacuum_start" || intent.Action == "vacuum_dock" {
 		return v.vacuumReply(ctx, s, entry, req, intent)

@@ -40,6 +40,9 @@ func clockVacuumHandler(client *vacuum.Client) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var command vacuum.CommandInput
 		switch {
+		case r.Method == http.MethodPost && r.RequestURI == "/operation":
+			serveVacuumOperation(w, r, client)
+			return
 		case r.Method == http.MethodPost && r.RequestURI == "/start":
 			command.Action = "start"
 		case r.Method == http.MethodPost && r.RequestURI == "/dock":

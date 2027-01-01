@@ -33,6 +33,69 @@ module Core {
     else "clarify"
   }
 
+  function VacuumUniqueID(ids: seq<int>): (id:int)
+    ensures id == (if |ids| == 1 then ids[0] else 0)
+  { if |ids| == 1 then ids[0] else 0 }
+
+  function VacuumRoomCentre(b:(int,int,int,int)): (p:(int,int))
+    ensures p == ((b.0 + b.2) / 2, (b.1 + b.3) / 2)
+  { ((b.0 + b.2) / 2, (b.1 + b.3) / 2) }
+
+  predicate RobotMention(words:seq<string>)
+  {
+    ("vacuum" in words || "robot" in words || "hoover" in words) &&
+    (forall i | 0 <= i < |words| :: words[i] != "no" ||
+      (i+2 < |words| && words[i+1] in {"go","mop"} && words[i+2] in {"zone","zones"})) &&
+    (forall w <- words :: w !in {"not","don","dont","never","without","except","unless","if","cancel","confirm"})
+  }
+
+  predicate RobotBattery(words:seq<string>)
+    ensures RobotBattery(words) ==> RobotMention(words) && "battery" in words
+  {
+    RobotMention(words) && "battery" in words &&
+    (forall w <- words :: w in {"vacuum","robot","hoover","battery","how","much","does","the","have",
+      "left","remaining","check","level","what","is","s","on","please","charge","percentage","my","our","of"})
+  }
+
+  predicate RobotQuery(tool:string)
+  {
+    tool in {"vacuum_status","vacuum_details","vacuum_map","vacuum_maps","vacuum_rooms",
+             "vacuum_history","vacuum_options","vacuum_buttons","vacuum_room_options",
+             "vacuum_map_elements","vacuum_shortcuts","vacuum_obstacles","vacuum_obstacle_photo"}
+  }
+
+  predicate RobotChange(tool:string)
+  {
+    tool in {"vacuum_settings","vacuum_drive","vacuum_shortcut","vacuum_set_option",
+             "vacuum_press","vacuum_manage_map","vacuum_manage_rooms","vacuum_set_room_option",
+             "vacuum_edit_map","vacuum_patrol","vacuum_ignore_obstacle"}
+  }
+
+  predicate RobotSimple(action:string)
+  { action in {"pause","stop","dock","locate","clean_rooms","start"} }
+
+  function RobotPermission(enabled:bool, words:seq<string>, tool:string, action:string): (r:string)
+    ensures r in {"deny","read","send","confirm"}
+    ensures r != "deny" ==> enabled && RobotMention(words)
+    ensures r == "read" <==> enabled && RobotMention(words) && RobotQuery(tool)
+    ensures r == "send" <==> enabled && RobotMention(words) && tool == "vacuum_control" && RobotSimple(action)
+    ensures r == "confirm" <==> enabled && RobotMention(words) && (RobotChange(tool) || (tool == "vacuum_control" && VacuumAction(action) && !RobotSimple(action)))
+  {
+    if !enabled || !RobotMention(words) then "deny"
+    else if RobotQuery(tool) then "read"
+    else if tool == "vacuum_control" && RobotSimple(action) then "send"
+    else if RobotChange(tool) || (tool == "vacuum_control" && VacuumAction(action)) then "confirm"
+    else "deny"
+  }
+
+  predicate RobotConfirm(words:seq<string>)
+    ensures RobotConfirm(words) <==> words == ["confirm","vacuum"] || words == ["confirm","robot"]
+  { words == ["confirm","vacuum"] || words == ["confirm","robot"] }
+
+  predicate RobotPending(valid:bool, sameScope:bool, sameRevision:bool, ageMs:int)
+    ensures RobotPending(valid,sameScope,sameRevision,ageMs) <==> valid && sameScope && sameRevision && 0 <= ageMs < 30000
+  { valid && sameScope && sameRevision && 0 <= ageMs < 30000 }
+
   predicate VoiceVacuumWords(words: seq<string>, verbs: set<string>)
   {
     ("vacuum" in words || "robot" in words || "hoover" in words) &&
@@ -41,8 +104,8 @@ module Core {
 
   predicate VoiceClean(words: seq<string>)
   {
-      VoiceVacuumWords(words, {"start","clean","cleaning","run","begin","whole","house","home","floor","everywhere","floors","sweep","vacuuming"}) &&
-      (exists w <- words :: w in {"start","clean","cleaning","run","begin","sweep","vacuuming"})
+      VoiceVacuumWords(words, {"start","resume","clean","cleaning","run","begin","whole","house","home","floor","everywhere","floors","sweep","vacuuming"}) &&
+      (exists w <- words :: w in {"start","resume","clean","cleaning","run","begin","sweep","vacuuming"})
   }
 
   predicate VoiceDock(words: seq<string>)
