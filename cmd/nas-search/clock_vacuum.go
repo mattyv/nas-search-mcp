@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -43,6 +47,9 @@ func clockVacuumHandler(client *vacuum.Client) http.Handler {
 		case r.Method == http.MethodPost && r.RequestURI == "/operation":
 			serveVacuumOperation(w, r, client)
 			return
+		case r.Method == http.MethodPost && r.RequestURI == "/vocabulary":
+			serveVacuumVocabulary(w, r, client)
+			return
 		case r.Method == http.MethodPost && r.RequestURI == "/start":
 			command.Action = "start"
 		case r.Method == http.MethodPost && r.RequestURI == "/dock":
@@ -62,6 +69,54 @@ func clockVacuumHandler(client *vacuum.Client) http.Handler {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+}
+
+// Expose only names to the clock. Preserve duplicates for ambiguity checks.
+type vacuumVocabulary struct {
+	Name      string   `json:"name"`
+	Shortcuts []string `json:"shortcuts"`
+	Rooms     []string `json:"rooms"`
+}
+
+func serveVacuumVocabulary(w http.ResponseWriter, r *http.Request, client *vacuum.Client) {
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	names, err := readVacuumVocabulary(ctx, client)
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(names)
+}
+
+// Share one deadline and keep successful reads when another endpoint fails.
+func readVacuumVocabulary(ctx context.Context, client *vacuum.Client) (vacuumVocabulary, error) {
+	var status vacuum.Status
+	var shortcuts vacuum.ShortcutsResult
+	var rooms vacuum.RoomsResult
+	var statusErr, shortcutsErr, roomsErr error
+	var reads sync.WaitGroup
+	reads.Go(func() { status, statusErr = client.Status(ctx) })
+	reads.Go(func() { shortcuts, shortcutsErr = client.Shortcuts(ctx) })
+	reads.Go(func() { rooms, roomsErr = client.Rooms(ctx) })
+	reads.Wait()
+	if statusErr != nil && shortcutsErr != nil && roomsErr != nil {
+		return vacuumVocabulary{}, errors.Join(statusErr, shortcutsErr, roomsErr)
+	}
+
+	names := vacuumVocabulary{Name: status.Name, Shortcuts: []string{}, Rooms: []string{}}
+	for _, shortcut := range shortcuts.Shortcuts {
+		names.Shortcuts = append(names.Shortcuts, strings.TrimSpace(shortcut.Name))
+	}
+	for _, room := range rooms.Rooms {
+		names.Rooms = append(names.Rooms, strings.TrimSpace(room.Name))
+	}
+	return names, nil
 }
 
 func listenClockVacuum(path string) (net.Listener, error) {

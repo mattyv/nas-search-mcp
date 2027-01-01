@@ -56,6 +56,9 @@ func (v *voiceService) robotReply(ctx context.Context, s voiceSettings, entry *v
 		return "Please repeat that vacuum request.", 200
 	}
 	action, _ := args["action"].(string)
+	if entry.robot != nil && entry.robot.route == "target" && !policy.AllowedImplicitRobot(intent.Tool, action) {
+		return entry.robot.clarify(), 200
+	}
 	op := robotOperation{intent.Tool, intent.Args}
 	switch policy.RobotPermission(s.Vacuum && s.FullVacuum && os.Getenv("ROUTINE_VACUUM_SOCKET") != "", req.Text, op.Tool, action) {
 	case "read", "send":
@@ -81,6 +84,14 @@ func (v *voiceService) robotReply(ctx context.Context, s voiceSettings, entry *v
 }
 
 func robotPrompt(tool string, args map[string]any) string {
+	if tool == "vacuum_shortcut" && args["action"] == "start" {
+		if name, ok := args["shortcut_name"].(string); ok {
+			prompt := "Run " + name + "? Say confirm vacuum within 30 seconds."
+			if validRobotSpeech(prompt) {
+				return prompt
+			}
+		}
+	}
 	label := strings.TrimPrefix(tool, "vacuum_")
 	detail, err := json.Marshal(args)
 	if err != nil {

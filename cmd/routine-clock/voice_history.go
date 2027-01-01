@@ -14,6 +14,7 @@ const historySize = 30
 // Store only authenticated timer transcripts and fixed diagnostic labels.
 // Never serialize a full HTTP request, provider output, credentials or login form.
 type voiceEntry struct {
+	robot                       *robotContext
 	Started                     time.Time
 	Source, Transcript, Outcome string
 	Attempts                    []string

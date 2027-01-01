@@ -79,6 +79,9 @@ func TestClockVacuumBridge(t *testing.T) {
 		action             string
 	}{
 		{"GET", "/start", "", 404, ""},
+		{"GET", "/vocabulary", "", 404, ""},
+		{"POST", "/vocabulary?foo=1", "", 404, ""},
+		{"POST", "/vocabulary", "{}", 400, ""},
 		{"POST", "/pause", "", 404, ""},
 		{"POST", "/setting", "", 404, ""},
 		{"POST", "/dock?foo=1", "", 404, ""},

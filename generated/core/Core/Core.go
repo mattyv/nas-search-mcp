@@ -101,6 +101,35 @@ func (_static *CompanionStruct_Default___) RobotMention(words _dafny.Sequence) b
 		return !(_dafny.Companion_Sequence_.Contains(words, _1_w)) || (!(_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("not"), _dafny.UnicodeSeqOfUtf8Bytes("don"), _dafny.UnicodeSeqOfUtf8Bytes("dont"), _dafny.UnicodeSeqOfUtf8Bytes("never"), _dafny.UnicodeSeqOfUtf8Bytes("without"), _dafny.UnicodeSeqOfUtf8Bytes("except"), _dafny.UnicodeSeqOfUtf8Bytes("unless"), _dafny.UnicodeSeqOfUtf8Bytes("if"), _dafny.UnicodeSeqOfUtf8Bytes("cancel"), _dafny.UnicodeSeqOfUtf8Bytes("confirm"))).Contains(_1_w))
 	}))
 }
+func (_static *CompanionStruct_Default___) NamedRobot(words _dafny.Sequence, alias _dafny.Sequence) bool {
+	return (((_dafny.IntOfUint32((alias).Cardinality())).Cmp(_dafny.One) == 0) && (_dafny.Companion_Sequence_.Contains(words, (alias).Select(0).(_dafny.Sequence)))) && ((_dafny.IntOfUint32(((alias).Select(0).(_dafny.Sequence)).Cardinality())).Cmp(_dafny.IntOfInt64(3)) >= 0)
+}
+func (_static *CompanionStruct_Default___) MatchedShortcut(words _dafny.Sequence, title _dafny.Sequence) bool {
+	return ((_dafny.IntOfUint32((title).Cardinality())).Cmp(_dafny.IntOfInt64(2)) >= 0) && ((((_dafny.Companion_Sequence_.Equal(words, title)) || (_dafny.Companion_Sequence_.Equal(words, _dafny.Companion_Sequence_.Concatenate(title, _dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("please")))))) || (_dafny.Companion_Sequence_.Equal(words, _dafny.Companion_Sequence_.Concatenate(_dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("please")), title)))) || (_dafny.Companion_Sequence_.Equal(words, _dafny.Companion_Sequence_.Concatenate(_dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("run")), title))))
+}
+func (_static *CompanionStruct_Default___) RoomRequest(words _dafny.Sequence, room _dafny.Sequence) bool {
+	return (((_dafny.IntOfUint32((room).Cardinality())).Sign() == 1) && ((_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("clean"))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("mop"))))) && (_dafny.Quantifier(_dafny.IntegerRange(_dafny.Zero, ((_dafny.IntOfUint32((words).Cardinality())).Minus(_dafny.IntOfUint32((room).Cardinality()))).Plus(_dafny.One)), false, func(_exists_var_0 _dafny.Int) bool {
+		var _0_i _dafny.Int
+		_0_i = interface{}(_exists_var_0).(_dafny.Int)
+		return (((_0_i).Sign() != -1) && ((_0_i).Cmp((_dafny.IntOfUint32((words).Cardinality())).Minus(_dafny.IntOfUint32((room).Cardinality()))) <= 0)) && (_dafny.Companion_Sequence_.Equal((words).Subsequence((_0_i).Uint32(), ((_0_i).Plus(_dafny.IntOfUint32((room).Cardinality()))).Uint32()), room))
+	}))
+}
+func (_static *CompanionStruct_Default___) RobotRoute(words _dafny.Sequence, alias _dafny.Sequence, room bool, shortcut bool) _dafny.Sequence {
+	if Companion_Default___.RobotMention(words) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("explicit")
+	} else if !(Companion_Default___.RobotMention(_dafny.Companion_Sequence_.Concatenate(words, _dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("robot"))))) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("")
+	} else if Companion_Default___.NamedRobot(words, alias) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("named")
+	} else if (room) || (shortcut) {
+		return _dafny.UnicodeSeqOfUtf8Bytes("target")
+	} else {
+		return _dafny.UnicodeSeqOfUtf8Bytes("")
+	}
+}
+func (_static *CompanionStruct_Default___) AllowedImplicitRobot(tool _dafny.Sequence, action _dafny.Sequence) bool {
+	return ((_dafny.Companion_Sequence_.Equal(tool, _dafny.UnicodeSeqOfUtf8Bytes("vacuum_control"))) && (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("clean_rooms")))) || ((_dafny.Companion_Sequence_.Equal(tool, _dafny.UnicodeSeqOfUtf8Bytes("vacuum_shortcut"))) && (_dafny.Companion_Sequence_.Equal(action, _dafny.UnicodeSeqOfUtf8Bytes("start"))))
+}
 func (_static *CompanionStruct_Default___) RobotBattery(words _dafny.Sequence) bool {
 	return ((Companion_Default___.RobotMention(words)) && (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("battery")))) && (_dafny.Quantifier((words).UniqueElements(), true, func(_forall_var_0 _dafny.Sequence) bool {
 		var _0_w _dafny.Sequence

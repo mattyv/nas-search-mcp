@@ -46,3 +46,9 @@ In **Voice controls**, check **Allow vacuum cleaning and docking** and save. Any
 Confirmation is shared across tablets with the same credential. It does not identify the speaker. Another accepted voice request, saving settings or a timer revision change invalidates the pending action.
 
 An acceptance means the vacuum service accepted the command. If the clock cannot confirm, check the vacuum before speaking again. Each new utterance is a new request.
+
+### Natural vacuum requests
+
+With full control enabled, use the robot’s single-word name, ask to clean a mapped room, or say a saved shortcut name. For example, “Clean the bathroom please” can target that room while a TV timer runs. A recognised shortcut asks for “confirm vacuum” before starting. If several shortcuts sound alike, repeat the full name of the one you want. An active timer stays in place.
+
+The NAS reads the vacuum name, room names and shortcut titles and caches them for one minute. For vacuum interpretation the selected voice provider and any fallback may receive those names. The clock looks up exact shortcut names locally first. Very large lists may be omitted from provider input. Voice history still contains the transcript sent by Android. After updating the NAS voice worker, restart it before installing the matching server.

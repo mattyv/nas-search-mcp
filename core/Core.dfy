@@ -49,6 +49,39 @@ module Core {
     (forall w <- words :: w !in {"not","don","dont","never","without","except","unless","if","cancel","confirm"})
   }
 
+  predicate NamedRobot(words:seq<string>, alias:seq<string>)
+  { |alias| == 1 && alias[0] in words && |alias[0]| >= 3 }
+
+  predicate MatchedShortcut(words:seq<string>, title:seq<string>)
+  {
+    |title| >= 2 && (words == title || words == title + ["please"] ||
+      words == ["please"] + title || words == ["run"] + title)
+  }
+
+  predicate RoomRequest(words:seq<string>, room:seq<string>)
+  {
+    |room| > 0 && ("clean" in words || "mop" in words) &&
+    (exists i {:trigger words[i..i+|room|]} | 0 <= i <= |words| - |room| :: words[i..i+|room|] == room)
+  }
+
+  function RobotRoute(words:seq<string>, alias:seq<string>, room:bool, shortcut:bool): (route:string)
+    ensures route in {"explicit","named","target",""}
+    ensures route == "explicit" <==> RobotMention(words)
+    ensures route == "named" ==> NamedRobot(words,alias) && RobotMention(words+["robot"])
+    ensures route == "target" ==> (room || shortcut) && RobotMention(words+["robot"])
+    ensures route == "" ==> !RobotMention(words)
+  {
+    if RobotMention(words) then "explicit"
+    else if !RobotMention(words+["robot"]) then ""
+    else if NamedRobot(words,alias) then "named"
+    else if room || shortcut then "target"
+    else ""
+  }
+
+  predicate AllowedImplicitRobot(tool:string, action:string)
+    ensures AllowedImplicitRobot(tool,action) ==> tool in {"vacuum_control","vacuum_shortcut"}
+  { (tool == "vacuum_control" && action == "clean_rooms") || (tool == "vacuum_shortcut" && action == "start") }
+
   predicate RobotBattery(words:seq<string>)
     ensures RobotBattery(words) ==> RobotMention(words) && "battery" in words
   {

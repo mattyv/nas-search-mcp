@@ -85,6 +85,11 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	if before.Current != nil {
 		current = before.Current.Plan.Name
 	}
+	req.Text = v.prepareRobot(ctx, s, entry)
+	if entry.robot != nil {
+		entry.robot.text = req.Text
+		defer func() { entry.robot = nil }()
+	}
 	intent, err := v.resolve(ctx, s, entry, current)
 	if err != nil {
 		return "", 503
@@ -103,6 +108,10 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	}
 	if intent.Action == "vacuum" {
 		return v.robotReply(ctx, s, entry, req, intent)
+	}
+	if entry.robot != nil && (entry.robot.route == "target" || intent.Action == "clarify") {
+		entry.Outcome = "Vacuum clarification needed"
+		return entry.robot.clarify(), 200
 	}
 	if intent.Action == "vacuum_start" || intent.Action == "vacuum_dock" {
 		return v.vacuumReply(ctx, s, entry, req, intent)

@@ -242,6 +242,17 @@ class VoiceTests(unittest.TestCase):
             voice.parse_intent(json.dumps(dict(intent, args={})).replace("{}", '{"x":1,"x":2}'), vacuum=True)
         self.assertEqual(voice.parse_intent(json.dumps(EXPECTED), vacuum=True), EXPECTED)
 
+    def test_room_and_shortcut_context_stays_in_user_input(self):
+        catalog = dict(name="Rover", rooms=["Main Bathroom"], shortcuts=["After lunch"])
+        data = dict(REQUEST, vacuum="on", vocabulary=json.dumps(catalog))
+        with patch.object(self.worker, "app_server") as server:
+            self.worker.dispatch("/interpret", voice.decode("/interpret", json.dumps(data)))
+            prompt = server.return_value.interpret.call_args.args[0]
+            self.assertEqual(json.loads(prompt)["vocabulary"], catalog)
+        for bad in [dict(REQUEST,vocabulary="{}"), dict(data,vocabulary='{"rooms": 1}')]:
+            with self.assertRaises(ValueError):
+                voice.decode("/interpret", json.dumps(bad))
+
     def test_status_fields_are_read_only(self):
         intent = dict(action="vacuum", name="", minutes=0, tool="vacuum_status",
                       args={"state": False, "battery": True})
