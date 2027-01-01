@@ -31,6 +31,7 @@ func (v *voiceService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	view := voiceView{Ready: v.token() != ""}
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
+		allowVoiceResponse(w, voiceAttempt)
 		status = v.adminAction(w, r, &view)
 	}
 	view.voiceSettings = v.current()

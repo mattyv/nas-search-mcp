@@ -259,3 +259,47 @@ func TestVoiceRestart(t *testing.T) {
 		t.Fatal("no warmup on restart")
 	}
 }
+
+type deadlineTransport struct{ t *testing.T }
+
+func (d deadlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	end, ok := r.Context().Deadline()
+	if !ok || time.Until(end) < 21*time.Second || time.Until(end) > 22*time.Second {
+		d.t.Errorf("voice attempt has %v left", time.Until(end))
+	}
+	return nil, unavailable
+}
+
+type voiceWriter struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
+func (w *voiceWriter) SetWriteDeadline(end time.Time) error { w.deadline = end; return nil }
+
+func TestVoiceSlowProvider(t *testing.T) {
+	path := t.TempDir() + "/clock"
+	store, err := routine.Open(path, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	deviceConfig(t, path+".voice.token", strings.Repeat("A", 40))
+	v := newVoice(store, path)
+	v.settings = voiceSettings{Enabled: true, Provider: "codex", Fallback: true}
+	v.client.Transport = deadlineTransport{t}
+	check := func(handler http.Handler, body, media string, minimum time.Duration) {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", media)
+		w := &voiceWriter{ResponseRecorder: httptest.NewRecorder()}
+		handler.ServeHTTP(w, r)
+		if w.Code != 503 {
+			t.Fatal(w.Code, w.Body)
+		}
+		if time.Until(w.deadline) < minimum {
+			t.Errorf("write deadline too early for %s", media)
+		}
+	}
+	check(v, "action=test&provider=codex", "application/x-www-form-urlencoded", 22*time.Second)
+	check(v.tablet("home", "test"), `{"instance":"home","commandId":"ac963548-e3e5-4a8c-a419-d2801535fb01","expectedRevision":0,"text":"stop"}`, "application/json", 44*time.Second)
+}

@@ -47,6 +47,7 @@ func (v *voiceService) tablet(instance, device string) http.Handler {
 			http.Error(w, "Voice busy", 429)
 			return
 		}
+		allowVoiceResponse(w, 2*voiceAttempt)
 		reply, status := v.process(r.Context(), settings, device, req)
 		if status != 200 {
 			http.Error(w, "Check the clock and try again.", status)

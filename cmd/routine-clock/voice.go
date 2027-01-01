@@ -18,6 +18,14 @@ import (
 	"github.com/mattyv/nas-search-mcp/internal/routine"
 )
 
+// Allow the worker 20 seconds plus local transport time per attempt.
+const voiceAttempt = 22 * time.Second
+
+func allowVoiceResponse(w http.ResponseWriter, budget time.Duration) {
+	// Only authenticated voice requests need longer than the normal write deadline.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(budget + 3*time.Second))
+}
+
 type voiceSettings struct {
 	Enabled  bool
 	Provider string
@@ -53,7 +61,7 @@ func workerEndpoint() string {
 
 func newVoice(store *routine.Store, path string) *voiceService {
 	v := &voiceService{store: store, path: path + ".voice", endpoint: workerEndpoint(),
-		client:   &http.Client{Transport: &http.Transport{Proxy: nil, MaxConnsPerHost: 3, IdleConnTimeout: 30 * time.Second}, Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client:   &http.Client{Transport: &http.Transport{Proxy: nil, MaxConnsPerHost: 3, IdleConnTimeout: 30 * time.Second}, Timeout: voiceAttempt, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		settings: voiceSettings{Provider: "codex", Fallback: true}, busy: make(chan struct{}, 1)}
 	var saved voiceSettings
 	if data, err := os.ReadFile(v.path + ".json"); err == nil && json.Unmarshal(data, &saved) == nil && policy.VoiceProvider(saved.Provider) {
@@ -139,8 +147,6 @@ func (v *voiceService) call(ctx context.Context, path string, body any, result a
 	return nil
 }
 func (v *voiceService) interpret(ctx context.Context, provider, text, activity string) (interpretation, error) {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
 	var out interpretation
 	err := v.call(ctx, "/interpret", map[string]string{"provider": provider, "text": text, "activity": activity}, &out)
 	return out, err
