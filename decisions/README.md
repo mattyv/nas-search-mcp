@@ -1196,3 +1196,9 @@ The Voice proofs initially failed five obligations. scripts/build-core.sh then v
 The live NAS can exceed five seconds during startup. Allow 20 seconds per interpretation and 22 seconds per worker request. Extend only voice response deadlines to accommodate both attempts. Keep provider selection, single application, sign-in and normal clock polling behavior unchanged. A stalled primary may delay fallback.
 
 A simulated 5.5-second reply returned 504 and the transport test observed six-second attempts before the change. The 14 Python voice tests, Go race suite with sqlite_fts5 and scripts/build-core.sh then passed. These are transport limits. No shared scheduling rule changed.
+
+## D093 — Keep recent voice requests on the NAS
+
+A missing tablet confirmation can mean a timeout, disconnection, stale request or provider failure. Store the last 30 requests including transcripts for both authorized parents in a separate owner-only file, outside the clock database. Record outcomes and durations without recording audio or account traffic. Replace the history atomically and let timer operations continue when storage fails. This is diagnostic metadata and does not change scheduling policy.
+
+TestVoiceClock initially found no history file or request details. The regression exercises real temporary SQLite and HTTP with simulated providers, restart, fallback after timeout, HTML escaping, private permissions, eviction and an unavailable history path.

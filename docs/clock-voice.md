@@ -30,3 +30,7 @@ Deploy the matching clock server and tablet version 0.5 or later. The worker run
 4. Verify both provider connections on the parent page. Enable voice only when ready. If the worker restarts separately, save settings again to prepare the model. Each provider gets up to 20 seconds to interpret a request. Tablet build 7 and later wait up to 50 seconds for both attempts and network overhead. Earlier builds may give up after 14 seconds. Check the clock before repeating a request.
 
 To roll back, disable voice and save, stop the worker and disable its startup task. Remove both token files when retiring it. The clock requires no database migration.
+
+## Diagnosing a missing confirmation
+
+Open **Voice controls → Recent requests** and refresh after the request finishes. The NAS keeps the last 30 authenticated tablet attempts and parent tests in a private file beside the database. Both parents can see the words Android sent, the device label, Hong Kong time, elapsed time, each provider attempt and the result. Shared tablet credentials give both tablets the same label. Audio, raw provider responses, sign-in forms and credentials are excluded. A request that never reached the authenticated handler cannot appear. If you see Applied, check the clock before repeating the command. Logging failures do not prevent timer updates.

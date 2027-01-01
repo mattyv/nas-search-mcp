@@ -98,7 +98,7 @@ func TestVoiceClock(t *testing.T) {
 		case "/interpret":
 			calls = append(calls, req["provider"])
 			if req["provider"] == "codex" {
-				http.Error(w, "worker failed", 502)
+				http.Error(w, "worker failed", 504)
 				return
 			}
 			switch req["text"] {
@@ -193,9 +193,53 @@ func TestVoiceClock(t *testing.T) {
 		t.Fatal(after, err)
 	}
 	post("action=save&provider=codex&enabled=on")
-	send("telly", 3, 503)
+	send("<script>private</script>", 3, 503)
 	post("action=save&provider=codex")
 	send("telly", 3, 403)
+	post("action=test&provider=claude")
+	log := voicePage(newVoice(store, path), "", origin, parent).Body.String()
+	if strings.Contains(log, "<script>private</script>") {
+		t.Fatal("unsafe transcript")
+	}
+	for _, want := range []string{"&lt;script&gt;private&lt;/script&gt;", "five more", "Recent requests", "Hong Kong", "Codex · Timed out", "Claude · Responded", "Clock changed", "Voice disabled", "Start · Applied", "Stop · Applied", "Parent test", "Clarification needed"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	history := path + ".voice.history"
+	raw, err := os.ReadFile(history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(history)
+	if err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("history must be private")
+	}
+	for _, secret := range []string{`"TV time"`, "CODE-123", token, "worker failed", "test@example.invalid", "sample", "ac963548"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("logged %s", secret)
+		}
+	}
+	for i := 0; i < 32; i++ {
+		send("telly", 3, 403)
+	}
+	if got := strings.Count(post(""), "data-voice-entry"); got != 30 {
+		t.Fatalf("expected last 30 only, got %d", got)
+	}
+	if strings.Contains(post(""), "five more") {
+		t.Fatal("old transcript retained")
+	}
+	if err := os.Remove(history); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(history, 0700); err != nil {
+		t.Fatal(err)
+	}
+	post("action=save&provider=claude&enabled=on")
+	send("telly", 3, 200)
+	if !strings.Contains(post(""), "History unavailable") {
+		t.Fatal("missing storage warning")
+	}
 }
 func TestVoiceWorkerPort(t *testing.T) {
 	for _, tc := range []struct{ value, want string }{{"", "http://127.0.0.1:8086"}, {"28555", "http://127.0.0.1:28555"}, {"invalid", ""}, {"8086@example.com", ""}, {"80", ""}, {"65536", ""}} {
@@ -225,7 +269,7 @@ func TestVoiceRevocation(t *testing.T) {
 	}))
 	defer worker.Close()
 	v.endpoint = worker.URL
-	v.resolve(t.Context(), s, "stop", "")
+	v.resolve(t.Context(), s, &voiceEntry{Transcript: "stop"}, "")
 	if err := os.Chmod(path+".voice.token", 0644); err != nil {
 		t.Fatal(err)
 	}

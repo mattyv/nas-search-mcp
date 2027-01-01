@@ -32,12 +32,14 @@ type voiceSettings struct {
 	Fallback bool
 }
 type voiceService struct {
-	store          *routine.Store
-	path, endpoint string
-	client         *http.Client
-	mu             sync.RWMutex
-	settings       voiceSettings
-	busy           chan struct{}
+	store              *routine.Store
+	path, endpoint     string
+	client             *http.Client
+	mu                 sync.RWMutex
+	settings           voiceSettings
+	busy               chan struct{}
+	historyMu          sync.Mutex
+	historyWriteFailed bool
 }
 type interpretation struct {
 	Action  string `json:"action"`
@@ -45,6 +47,7 @@ type interpretation struct {
 	Minutes int64  `json:"minutes"`
 }
 
+var providerFailure = errors.New("provider failed")
 var unavailable = errors.New("voice worker unavailable")
 
 func workerEndpoint() string {
@@ -94,11 +97,18 @@ func (v *voiceService) token() string {
 func (v *voiceService) save(settings voiceSettings) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	data, err := json.Marshal(settings)
+	if err := writeVoiceFile(v.path+".json", settings); err != nil {
+		return err
+	}
+	v.settings = settings
+	return nil
+}
+func writeVoiceFile(path string, value any) error {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(filepath.Dir(v.path), ".voice-*")
+	file, err := os.CreateTemp(filepath.Dir(path), ".voice-*")
 	if err != nil {
 		return err
 	}
@@ -111,10 +121,9 @@ func (v *voiceService) save(settings voiceSettings) error {
 	if closed != nil {
 		return closed
 	}
-	if err = os.Rename(file.Name(), v.path+".json"); err != nil {
+	if err = os.Rename(file.Name(), path); err != nil {
 		return err
 	}
-	v.settings = settings
 	return nil
 }
 func (v *voiceService) call(ctx context.Context, path string, body any, result any) error {
@@ -134,9 +143,15 @@ func (v *voiceService) call(ctx context.Context, path string, body any, result a
 	r.Header.Set("Content-Type", "application/json")
 	res, err := v.client.Do(r)
 	if err != nil {
-		return unavailable
+		return err
 	}
 	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusGatewayTimeout:
+		return context.DeadlineExceeded
+	case http.StatusBadGateway:
+		return providerFailure
+	}
 	if res.StatusCode != 200 {
 		return unavailable
 	}
@@ -146,16 +161,18 @@ func (v *voiceService) call(ctx context.Context, path string, body any, result a
 	}
 	return nil
 }
-func (v *voiceService) interpret(ctx context.Context, provider, text, activity string) (interpretation, error) {
+func (v *voiceService) interpret(ctx context.Context, provider string, entry *voiceEntry, activity string) (interpretation, error) {
+	start := time.Now()
 	var out interpretation
-	err := v.call(ctx, "/interpret", map[string]string{"provider": provider, "text": text, "activity": activity}, &out)
+	err := v.call(ctx, "/interpret", map[string]string{"provider": provider, "text": entry.Transcript, "activity": activity}, &out)
+	entry.attempt(provider, start, err)
 	return out, err
 }
-func (v *voiceService) resolve(ctx context.Context, s voiceSettings, text, activity string) (interpretation, error) {
-	out, err := v.interpret(ctx, s.Provider, text, activity)
+func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voiceEntry, activity string) (interpretation, error) {
+	out, err := v.interpret(ctx, s.Provider, entry, activity)
 	next := policy.VoiceFallback(s.Provider, s.Fallback, err != nil)
 	if next != "" && ctx.Err() == nil && v.current() == s {
-		return v.interpret(ctx, next, text, activity)
+		return v.interpret(ctx, next, entry, activity)
 	}
 	return out, err
 }
