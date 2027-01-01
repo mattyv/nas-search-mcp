@@ -33,15 +33,16 @@ type server struct {
 	plans    plannerService
 	calendar CalendarService
 	google   GoogleLink
+	update   http.Handler
 	origin   string
 	parents  []string
 }
 
 func New(service Service, origin string, parents []string) (http.Handler, error) {
-	return NewWithGoogle(service, origin, parents, nil)
+	return NewWithParentTools(service, origin, parents, nil, nil)
 }
 
-func NewWithGoogle(service Service, origin string, parents []string, google GoogleLink) (http.Handler, error) {
+func NewWithParentTools(service Service, origin string, parents []string, google GoogleLink, update http.Handler) (http.Handler, error) {
 	if service == nil || !validOrigin(origin) || len(parents) == 0 {
 		return nil, errors.New("routineweb requires a clock service, HTTPS origin and parent logins")
 	}
@@ -52,7 +53,7 @@ func NewWithGoogle(service Service, origin string, parents []string, google Goog
 	}
 	plans, _ := service.(plannerService)
 	calendar, _ := service.(CalendarService)
-	return &server{google: google, service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
+	return &server{update: update, google: google, service: service, plans: plans, calendar: calendar, origin: origin, parents: append([]string(nil), parents...)}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +65,18 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	actor := s.parent(r)
 	if actor == "" {
 		http.Error(w, "Parent access required.", 403)
+		return
+	}
+	if r.URL.Path == "/tablet-update" && s.update != nil {
+		if r.Method != http.MethodPost && r.Method != http.MethodGet {
+			http.Error(w, "Unsupported method.", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.Method == http.MethodPost && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin) {
+			http.Error(w, "Use the clock page to make changes.", http.StatusForbidden)
+			return
+		}
+		s.update.ServeHTTP(w, r)
 		return
 	}
 	if r.URL.Path == "/calendar/google" && s.google != nil {

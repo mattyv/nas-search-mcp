@@ -1174,3 +1174,11 @@ The change affects HTTP transport only. No scheduling decisions changed. Before 
 Short-lived credentials made followed events stop updating. Use desktop browser consent with PKCE and a single-use loopback callback. Only a trusted parent can send the read-only grant to the private clock. Check the selected calendar before replacing the previous connection. Keep renewal credentials separate from the planner journal and its SQLite backups. Disconnect preserves saved activities. Both parents can read the selected calendar on the private page. Scheduling rules remain unchanged.
 
 The private route first returned 404 for both connection and foreign-origin requests. The desktop helper accepted a second callback and ambiguous fields, waited after denial and accepted missing or broader scopes. A malformed rotated refresh token replaced the previous grant. The regression checks now pass with `TMPDIR=/tmp go test -race -tags sqlite_fts5 ./cmd/clock-calendar-connect ./cmd/routine-clock ./internal/googleevents`. They use simulated Google responses, real temporary files and SQLite. Live consent, NAS operation and device sync remain unverified for this feature.
+
+## D090 — Distribute tablet builds through the private clock
+
+**Status:** Provisional pending live tablet testing.
+
+Signing stays on the original Mac. A parent can mirror a verified private release to the clock using the existing Tailscale identity. This avoids distributing GitHub credentials. The NAS checks the upload digest and replaces one private file atomically. The Android adapter checks the signing identity and version separately. The parent chooses when to install. These are transport and storage changes. Scheduling rules remain unchanged.
+
+With `TMPDIR=/tmp go test -tags sqlite_fts5 ./cmd/routine-clock -run 'TestTabletUpdate|TestParentDownloadsUpdate|TestUpdateAtomic'`, the upload initially returned 404, parent download returned 405 and overflow and tablet POST were accepted. The corrected handlers passed the full Go race suite with temporary SQLite and concurrent reads. `scripts/build-core.sh` verified the unchanged core. The clock and OAuth Python checks passed 30 tests. No live delivery or silent installation is assumed.

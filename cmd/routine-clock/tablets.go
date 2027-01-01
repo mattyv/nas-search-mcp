@@ -20,7 +20,7 @@ import (
 type enrollment struct{ device, read, write string }
 type credentials map[[sha256.Size]byte]http.Handler
 
-func withTablets(store *routine.Store, parent http.Handler, legacy, path string) (http.Handler, error) {
+func withTablets(store *routine.Store, parent http.Handler, legacy, path string, updates http.Handler) (http.Handler, error) {
 	if path == "" {
 		return parent, nil
 	}
@@ -32,16 +32,19 @@ func withTablets(store *routine.Store, parent http.Handler, legacy, path string)
 	if err != nil {
 		return nil, err
 	}
-	reads, writes := credentials{}, credentials{}
+	reads, writes, updateReads := credentials{}, credentials{}, credentials{}
 	for _, d := range devices {
 		// Each credential pair must identify the same database and device.
 		digest := sha256.Sum256([]byte(instance + "\x00" + d.device))
 		scope := base64.RawURLEncoding.EncodeToString(digest[:])
+		updateReads[bearer(d.read)] = updates
 		reads[bearer(d.read)] = readRoutes(store, d.read, scope)
 		writes[bearer(d.write)] = routinecommand.NewTablet(store, d.write, scope, d.device)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/v1/update", "/v1/update.apk":
+			updateReads.ServeHTTP(w, r)
 		case routinedisplay.OfflinePath:
 			reads.ServeHTTP(w, r)
 		case routinedisplay.Path:
