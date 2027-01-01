@@ -186,6 +186,9 @@ func (v *voiceService) interpret(ctx context.Context, provider string, entry *vo
 	return out, err
 }
 func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voiceEntry, activity string) (interpretation, error) {
+	if s.FullVacuum && s.Vacuum && policy.RobotBattery(entry.Transcript) {
+		return interpretation{Action: "vacuum", Tool: "vacuum_status", Args: json.RawMessage("{}")}, nil
+	}
 	// Leave time for the robot before the tablet stops listening.
 	if s.FullVacuum && s.Vacuum && policy.RobotMention(entry.Transcript) {
 		bounded, cancel := context.WithTimeout(ctx, 40*time.Second)

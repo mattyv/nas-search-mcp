@@ -91,10 +91,21 @@ func (_static *CompanionStruct_Default___) VacuumRoomCentre(b _dafny.Tuple) _daf
 	return _dafny.TupleOf((((*(b).IndexInt(0)).(_dafny.Int)).Plus((*(b).IndexInt(2)).(_dafny.Int))).DivBy(_dafny.IntOfInt64(2)), (((*(b).IndexInt(1)).(_dafny.Int)).Plus((*(b).IndexInt(3)).(_dafny.Int))).DivBy(_dafny.IntOfInt64(2)))
 }
 func (_static *CompanionStruct_Default___) RobotMention(words _dafny.Sequence) bool {
-	return (((_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("vacuum"))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("robot")))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("hoover")))) && (_dafny.Quantifier((words).UniqueElements(), true, func(_forall_var_0 _dafny.Sequence) bool {
+	return ((((_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("vacuum"))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("robot")))) || (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("hoover")))) && (_dafny.Quantifier(_dafny.IntegerRange(_dafny.Zero, _dafny.IntOfUint32((words).Cardinality())), true, func(_forall_var_0 _dafny.Int) bool {
+		var _0_i _dafny.Int
+		_0_i = interface{}(_forall_var_0).(_dafny.Int)
+		return !(((_0_i).Sign() != -1) && ((_0_i).Cmp(_dafny.IntOfUint32((words).Cardinality())) < 0)) || ((!_dafny.Companion_Sequence_.Equal((words).Select((_0_i).Uint32()).(_dafny.Sequence), _dafny.UnicodeSeqOfUtf8Bytes("no"))) || (((((_0_i).Plus(_dafny.IntOfInt64(2))).Cmp(_dafny.IntOfUint32((words).Cardinality())) < 0) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("go"), _dafny.UnicodeSeqOfUtf8Bytes("mop"))).Contains((words).Select(((_0_i).Plus(_dafny.One)).Uint32()).(_dafny.Sequence)))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("zone"), _dafny.UnicodeSeqOfUtf8Bytes("zones"))).Contains((words).Select(((_0_i).Plus(_dafny.IntOfInt64(2))).Uint32()).(_dafny.Sequence)))))
+	}))) && (_dafny.Quantifier((words).UniqueElements(), true, func(_forall_var_1 _dafny.Sequence) bool {
+		var _1_w _dafny.Sequence
+		_1_w = interface{}(_forall_var_1).(_dafny.Sequence)
+		return !(_dafny.Companion_Sequence_.Contains(words, _1_w)) || (!(_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("not"), _dafny.UnicodeSeqOfUtf8Bytes("don"), _dafny.UnicodeSeqOfUtf8Bytes("dont"), _dafny.UnicodeSeqOfUtf8Bytes("never"), _dafny.UnicodeSeqOfUtf8Bytes("without"), _dafny.UnicodeSeqOfUtf8Bytes("except"), _dafny.UnicodeSeqOfUtf8Bytes("unless"), _dafny.UnicodeSeqOfUtf8Bytes("if"), _dafny.UnicodeSeqOfUtf8Bytes("cancel"), _dafny.UnicodeSeqOfUtf8Bytes("confirm"))).Contains(_1_w))
+	}))
+}
+func (_static *CompanionStruct_Default___) RobotBattery(words _dafny.Sequence) bool {
+	return ((Companion_Default___.RobotMention(words)) && (_dafny.Companion_Sequence_.Contains(words, _dafny.UnicodeSeqOfUtf8Bytes("battery")))) && (_dafny.Quantifier((words).UniqueElements(), true, func(_forall_var_0 _dafny.Sequence) bool {
 		var _0_w _dafny.Sequence
 		_0_w = interface{}(_forall_var_0).(_dafny.Sequence)
-		return !(_dafny.Companion_Sequence_.Contains(words, _0_w)) || (!(_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("no"), _dafny.UnicodeSeqOfUtf8Bytes("not"), _dafny.UnicodeSeqOfUtf8Bytes("don"), _dafny.UnicodeSeqOfUtf8Bytes("dont"), _dafny.UnicodeSeqOfUtf8Bytes("never"), _dafny.UnicodeSeqOfUtf8Bytes("without"), _dafny.UnicodeSeqOfUtf8Bytes("except"), _dafny.UnicodeSeqOfUtf8Bytes("unless"), _dafny.UnicodeSeqOfUtf8Bytes("if"), _dafny.UnicodeSeqOfUtf8Bytes("cancel"), _dafny.UnicodeSeqOfUtf8Bytes("confirm"))).Contains(_0_w))
+		return !(_dafny.Companion_Sequence_.Contains(words, _0_w)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("vacuum"), _dafny.UnicodeSeqOfUtf8Bytes("robot"), _dafny.UnicodeSeqOfUtf8Bytes("hoover"), _dafny.UnicodeSeqOfUtf8Bytes("battery"), _dafny.UnicodeSeqOfUtf8Bytes("how"), _dafny.UnicodeSeqOfUtf8Bytes("much"), _dafny.UnicodeSeqOfUtf8Bytes("does"), _dafny.UnicodeSeqOfUtf8Bytes("the"), _dafny.UnicodeSeqOfUtf8Bytes("have"), _dafny.UnicodeSeqOfUtf8Bytes("left"), _dafny.UnicodeSeqOfUtf8Bytes("remaining"), _dafny.UnicodeSeqOfUtf8Bytes("check"), _dafny.UnicodeSeqOfUtf8Bytes("level"), _dafny.UnicodeSeqOfUtf8Bytes("what"), _dafny.UnicodeSeqOfUtf8Bytes("is"), _dafny.UnicodeSeqOfUtf8Bytes("s"), _dafny.UnicodeSeqOfUtf8Bytes("on"), _dafny.UnicodeSeqOfUtf8Bytes("please"), _dafny.UnicodeSeqOfUtf8Bytes("charge"), _dafny.UnicodeSeqOfUtf8Bytes("percentage"), _dafny.UnicodeSeqOfUtf8Bytes("my"), _dafny.UnicodeSeqOfUtf8Bytes("our"), _dafny.UnicodeSeqOfUtf8Bytes("of"))).Contains(_0_w))
 	}))
 }
 func (_static *CompanionStruct_Default___) RobotQuery(tool _dafny.Sequence) bool {

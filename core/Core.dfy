@@ -44,7 +44,17 @@ module Core {
   predicate RobotMention(words:seq<string>)
   {
     ("vacuum" in words || "robot" in words || "hoover" in words) &&
-    (forall w <- words :: w !in {"no","not","don","dont","never","without","except","unless","if","cancel","confirm"})
+    (forall i | 0 <= i < |words| :: words[i] != "no" ||
+      (i+2 < |words| && words[i+1] in {"go","mop"} && words[i+2] in {"zone","zones"})) &&
+    (forall w <- words :: w !in {"not","don","dont","never","without","except","unless","if","cancel","confirm"})
+  }
+
+  predicate RobotBattery(words:seq<string>)
+    ensures RobotBattery(words) ==> RobotMention(words) && "battery" in words
+  {
+    RobotMention(words) && "battery" in words &&
+    (forall w <- words :: w in {"vacuum","robot","hoover","battery","how","much","does","the","have",
+      "left","remaining","check","level","what","is","s","on","please","charge","percentage","my","our","of"})
   }
 
   predicate RobotQuery(tool:string)

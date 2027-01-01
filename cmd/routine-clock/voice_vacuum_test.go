@@ -66,6 +66,10 @@ func TestVoiceVacuum(t *testing.T) {
 		}
 		var req map[string]string
 		json.NewDecoder(r.Body).Decode(&req)
+		if req["text"] == "How much battery does the vacuum have?" {
+			w.WriteHeader(502)
+			return
+		}
 		if strings.Contains(req["text"], "battery") || strings.Contains(req["text"], "delete") || strings.Contains(req["text"], "files") {
 			tool := "vacuum_status"
 			args := "{}"
@@ -76,7 +80,7 @@ func TestVoiceVacuum(t *testing.T) {
 			if strings.Contains(req["text"], "files") {
 				tool = "search_files"
 			}
-			if req["text"] == "robot battery" && req["vacuum"] != "on" {
+			if req["text"] == "delete vacuum map two" && req["vacuum"] != "on" {
 				t.Error("missing expanded mode")
 			}
 			fmt.Fprintf(w, `{"action":"vacuum","tool":%q,"args":%s,"name":"","minutes":0}`, tool, args)
@@ -158,6 +162,9 @@ func TestVoiceVacuum(t *testing.T) {
 	send(33, "battery")
 	if len(actions) != 0 {
 		t.Fatal("unexpected vacuum access")
+	}
+	if reply := send(41, "How much battery does the vacuum have?"); !strings.Contains(reply, "Robot accepted") || len(actions) != 1 || <-actions != "vacuum_status" {
+		t.Fatal(reply)
 	}
 	if reply := send(34, "robot battery"); !strings.Contains(reply, "Robot accepted") || len(actions) != 1 || <-actions != "vacuum_status" {
 		t.Fatal(reply)

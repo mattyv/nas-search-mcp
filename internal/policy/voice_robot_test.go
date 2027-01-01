@@ -15,3 +15,14 @@ func TestRobotVoiceBoundary(t *testing.T) {
 		t.Error("confirmation boundary")
 	}
 }
+
+func TestRobotMapWords(t *testing.T) {
+	if RobotPermission(true, "clear vacuum no-go zones", "vacuum_edit_map", "") != "confirm" {
+		t.Error("no-go zone request lost")
+	}
+	for _, text := range []string{"no vacuum", "no go start the robot", "no do not clear vacuum no-go zones"} {
+		if RobotPermission(true, text, "vacuum_edit_map", "") != "deny" {
+			t.Error(text)
+		}
+	}
+}

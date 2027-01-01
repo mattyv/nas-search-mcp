@@ -41,3 +41,5 @@ func RobotPending(valid, sameScope, sameRevision bool, ms int64) bool {
 func RobotPermission(enabled bool, text, tool, action string) string {
 	return dafny.SequenceVerbatimString(core.Companion_Default___.RobotPermission(enabled, voiceWords(text), str(tool), str(action)), false)
 }
+
+func RobotBattery(text string) bool { return core.Companion_Default___.RobotBattery(voiceWords(text)) }
