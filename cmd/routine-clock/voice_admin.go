@@ -26,7 +26,7 @@ type voiceView struct {
 }
 
 func (v *voiceService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Inherit same-origin so browser form posts retain Origin. External sign-in links use noreferrer.
 	w.Header().Set("Cache-Control", "no-store")
 	view := voiceView{Ready: v.token() != ""}
 	status := http.StatusOK

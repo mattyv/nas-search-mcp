@@ -37,6 +37,9 @@ func TestVoiceParentGate(t *testing.T) {
 	if w := voicePage(h, "", "", parent); w.Code != 200 || !strings.Contains(w.Body.String(), "Voice controls") {
 		t.Fatalf("missing private voice page: %d %s", w.Code, w.Body)
 	}
+	if voicePage(h, "", "", parent).Header().Get("Referrer-Policy") != "same-origin" {
+		t.Fatal("browser must preserve Origin on same-site sign-in form POST")
+	}
 	if voicePage(h, "", "", "other@example.invalid").Code != 403 || voicePage(h, "action=login&provider=codex", "https://other.example", parent).Code != 403 {
 		t.Fatal("login exposed")
 	}
