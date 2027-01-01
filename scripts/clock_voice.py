@@ -21,7 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-INTERPRET_SECONDS = 5
+INTERPRET_SECONDS = 20
 LOGIN_SECONDS = 11
 LOGIN_LIFETIME = 600
 MAX_BODY = 4096

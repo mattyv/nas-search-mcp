@@ -1190,3 +1190,9 @@ With `TMPDIR=/tmp go test -tags sqlite_fts5 ./cmd/routine-clock -run 'TestTablet
 Keep CLI credentials on the NAS. A private parent page brokers short-lived sign-ins scoped to the initiating parent. Either authorized parent can replace the shared CLI account. Voice starts disabled. Codex Luna at low effort is first choice with optional Claude Haiku fallback. Only the clock writes a timer. It checks revision, settings, activity and schedule conflicts. See [setup and privacy](../docs/clock-voice.md).
 
 The Voice proofs initially failed five obligations. scripts/build-core.sh then verified the core and regenerated Go. The voice overlap example initially applied a conflicting timer. The private page initially returned 404. Revocation initially allowed a second provider and restart left Codex cold. These regressions passed under the Go race suite with sqlite_fts5. The worker and clock installation checks passed 38 Python examples including simulated CLI responses. A separate NAS trial interpreted a sample TV request with warm Codex in 4.7 seconds. Claude exceeded five seconds once. No household timer or sign-in changed during that trial. Proofs cover policy, not speech accuracy, provider behavior or transport.
+
+## D092 — Allow for slow voice providers
+
+The live NAS can exceed five seconds during startup. Allow 20 seconds per interpretation and 22 seconds per worker request. Extend only voice response deadlines to accommodate both attempts. Keep provider selection, single application, sign-in and normal clock polling behavior unchanged. A stalled primary may delay fallback.
+
+A simulated 5.5-second reply returned 504 and the transport test observed six-second attempts before the change. The 14 Python voice tests, Go race suite with sqlite_fts5 and scripts/build-core.sh then passed. These are transport limits. No shared scheduling rule changed.

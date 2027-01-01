@@ -59,7 +59,7 @@ if 'login' in args:
     sys.exit(0)
 answer = '{"action":"extend","name":"TV time","minutes":5}'
 if marked('invalid'): answer = '{"action":"start","name":"TV time","minutes":false}'
-if marked('timeout'): time.sleep(4)
+if marked('timeout'): time.sleep(5.5)
 if '-p' in args:
     record(json.loads(sys.stdin.read()))
     emit(type="result",is_error=False,result=answer)
@@ -164,6 +164,11 @@ class VoiceTests(unittest.TestCase):
             self.assertIn(flag,args)
         for flag, value in [("--model","haiku"),("--effort","low"),("--tools","")]:
             self.assertEqual(args[args.index(flag)+1], value)
+
+    def test_accepts_slow_provider_without_retry(self):
+        (self.root / "timeout").touch()
+        self.assertEqual(self.post("/interpret", REQUEST), EXPECTED)
+        self.assertEqual(voice.INTERPRET_SECONDS, 20)
 
     def test_provider_timeout_and_invalid_result(self):
         (self.root / "timeout").touch()

@@ -27,6 +27,6 @@ Deploy the matching clock server and tablet version 0.5 or later. The worker run
    python3 -I "$HOME/clock_voice.py" --token-file "$HOME/voice.token"
    ```
 
-4. Verify both provider connections on the parent page. Enable voice only when ready. If the worker restarts separately, save settings again to prepare the model. The five-second limit per interpretation may reject cold requests.
+4. Verify both provider connections on the parent page. Enable voice only when ready. If the worker restarts separately, save settings again to prepare the model. Each provider gets up to 20 seconds to interpret a request. Tablet build 7 and later wait up to 50 seconds for both attempts and network overhead. Earlier builds may give up after 14 seconds. Check the clock before repeating a request.
 
 To roll back, disable voice and save, stop the worker and disable its startup task. Remove both token files when retiring it. The clock requires no database migration.
