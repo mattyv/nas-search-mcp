@@ -41,6 +41,8 @@ type voiceService struct {
 	settings           voiceSettings
 	busy               chan struct{}
 	pendingRobot       *pendingRobot
+	names              robotNames
+	refreshNames       time.Time
 	historyMu          sync.Mutex
 	historyWriteFailed bool
 }
@@ -178,19 +180,25 @@ func (v *voiceService) interpret(ctx context.Context, provider string, entry *vo
 	var out interpretation
 	data := map[string]string{"provider": provider, "text": entry.Transcript, "activity": activity}
 	settings := v.current()
-	if settings.Vacuum && settings.FullVacuum && policy.RobotMention(entry.Transcript) {
+	if settings.Vacuum && settings.FullVacuum && (entry.robot != nil || policy.RobotMention(entry.Transcript)) {
 		data["vacuum"] = "on"
+		if entry.robot != nil && entry.robot.vocabulary != "" {
+			data["vocabulary"] = entry.robot.vocabulary
+		}
 	}
 	err := v.call(ctx, "/interpret", data, &out)
 	entry.attempt(provider, start, err)
 	return out, err
 }
 func (v *voiceService) resolve(ctx context.Context, s voiceSettings, entry *voiceEntry, activity string) (interpretation, error) {
-	if s.FullVacuum && s.Vacuum && policy.RobotBattery(entry.Transcript) {
+	if entry.robot != nil && entry.robot.shortcut != "" {
+		return shortcutStart(entry.robot.shortcut), nil
+	}
+	if s.FullVacuum && s.Vacuum && policy.RobotBattery(entry.permissionText()) {
 		return interpretation{Action: "vacuum", Tool: "vacuum_status", Args: json.RawMessage("{}")}, nil
 	}
 	// Leave time for the robot before the tablet stops listening.
-	if s.FullVacuum && s.Vacuum && policy.RobotMention(entry.Transcript) {
+	if s.FullVacuum && s.Vacuum && policy.RobotMention(entry.permissionText()) {
 		bounded, cancel := context.WithTimeout(ctx, 40*time.Second)
 		defer cancel()
 		ctx = bounded

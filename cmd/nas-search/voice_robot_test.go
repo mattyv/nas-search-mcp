@@ -111,7 +111,7 @@ func voiceRobotRequest(handler http.Handler, body string) *httptest.ResponseReco
 }
 
 // The only test double is the vendor broker. Use actual typed clients and policy checks.
-func robotFixture(t *testing.T) (http.Handler, <-chan string) {
+func robotFixture(t *testing.T, unavailable ...string) (http.Handler, <-chan string) {
 	t.Helper()
 	path := filepath.Join(filepath.Dir(clockSocketPath(t)), "broker.sock")
 	listener, err := net.Listen("unix", path)
@@ -120,6 +120,12 @@ func robotFixture(t *testing.T) (http.Handler, <-chan string) {
 	}
 	commands := make(chan string, 32)
 	broker := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, path := range unavailable {
+			if r.URL.Path == path {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		}
 		switch r.URL.Path {
 		case "/rooms":
 			w.Write([]byte(`{"rooms":[{"id":3,"name":"Kitchen","box":[0,0,1000,2000]},{"id":4,"name":"Hall"},{"id":5,"name":"HALL"}],"bounds":[-5000,-5000,5000,5000]}`))
@@ -150,7 +156,7 @@ func robotFixture(t *testing.T) (http.Handler, <-chan string) {
 			w.Write([]byte(`{"mime_type":"image/jpeg","data":"` + base64.StdEncoding.EncodeToString(picture.Bytes()) + `"}`))
 
 		case "/shortcuts":
-			w.Write([]byte(`{"shortcuts":[{"id":32,"name":"After dinner","running":false,"rooms":["Kitchen"]}]}`))
+			w.Write([]byte(`{"shortcuts":[{"id":32,"name":"After dinner ","running":false,"rooms":["Kitchen"]}]}`))
 
 		case "/options":
 			w.Write([]byte(`{"options":[{"name":"carpet_boost","kind":"switch","current":"off","choices":[{"label":"off","value":0},{"label":"on","value":1}]}]}`))
@@ -182,4 +188,28 @@ func robotFixture(t *testing.T) (http.Handler, <-chan string) {
 		t.Fatal(err)
 	}
 	return clockVacuumHandler(client), commands
+}
+
+func TestVoiceRobotVocabulary(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		unavailable []string
+		status      int
+		want        string
+	}{
+		{"only names", nil, 200, `{"name":"Robo","shortcuts":["After dinner"],"rooms":["Kitchen","Hall","HALL"]}`},
+		{"name only", []string{"/shortcuts", "/rooms"}, 200, `{"name":"Robo","shortcuts":[],"rooms":[]}`},
+		{"shortcuts only", []string{"/status", "/rooms"}, 200, `{"name":"","shortcuts":["After dinner"],"rooms":[]}`},
+		{"rooms only", []string{"/status", "/shortcuts"}, 200, `{"name":"","shortcuts":[],"rooms":["Kitchen","Hall","HALL"]}`},
+		{"unavailable", []string{"/status", "/shortcuts", "/rooms"}, 502, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, commands := robotFixture(t, tc.unavailable...)
+			res := httptest.NewRecorder()
+			h.ServeHTTP(res, httptest.NewRequest("POST", "/vocabulary", nil))
+			if res.Code != tc.status || strings.TrimSpace(res.Body.String()) != tc.want || len(commands) != 0 {
+				t.Fatalf("got %d %s and %d commands", res.Code, res.Body.String(), len(commands))
+			}
+		})
+	}
 }

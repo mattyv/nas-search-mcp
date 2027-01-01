@@ -33,6 +33,10 @@ func TestVoiceVacuum(t *testing.T) {
 	}
 	actions := make(chan string, 20)
 	robot := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/vocabulary" {
+			fmt.Fprint(w, `{"name":"Rover","rooms":["Bathroom"],"shortcuts":["Vacuum and mop after meals ","Mop after meals","Vacuum after meals"]}`)
+			return
+		}
 		if r.URL.Path == "/operation" {
 			var op struct {
 				Tool string
@@ -40,6 +44,9 @@ func TestVoiceVacuum(t *testing.T) {
 			}
 			if json.NewDecoder(r.Body).Decode(&op) != nil {
 				t.Error("invalid operation")
+			}
+			if op.Tool == "vacuum_shortcut" && (op.Args["action"] != "start" || op.Args["shortcut_name"] != "Vacuum after meals") {
+				t.Error(op.Args)
 			}
 			actions <- op.Tool
 			fmt.Fprint(w, `{"reply":"Robot accepted."}`)
@@ -66,6 +73,26 @@ func TestVoiceVacuum(t *testing.T) {
 		}
 		var req map[string]string
 		json.NewDecoder(r.Body).Decode(&req)
+		switch req["text"] {
+		case "Clean the bathroom please", "Ask Rover to clean the bathroom":
+			if !strings.Contains(req["vocabulary"], "Bathroom") || !strings.Contains(req["vocabulary"], "Rover") || req["activity"] != "TV" {
+				t.Error("missing free speech context")
+			}
+			fmt.Fprint(w, `{"action":"vacuum","name":"","minutes":0,"tool":"vacuum_control","args":{"action":"clean_rooms","room_names":["Bathroom"]}}`)
+			return
+		case "Clean the bathroom and change settings":
+			fmt.Fprint(w, `{"action":"vacuum","name":"","minutes":0,"tool":"vacuum_settings","args":{"setting":"child_lock","value":"on"}}`)
+			return
+		case "watch TV":
+			fmt.Fprint(w, `{"action":"start","name":"TV","minutes":10}`)
+			return
+		case "check timer":
+			fmt.Fprint(w, `{"action":"query","name":"","minutes":0}`)
+			return
+		case "Vacuum after meals please", "Get Rover to clean up after meals please", "vacuum unknown":
+			fmt.Fprint(w, `{"action":"clarify","name":"","minutes":0}`)
+			return
+		}
 		if req["text"] == "How much battery does the vacuum have?" {
 			w.WriteHeader(502)
 			return
@@ -121,8 +148,9 @@ func TestVoiceVacuum(t *testing.T) {
 	save("")
 	var state struct{ Instance string }
 	json.Unmarshal(sendTablet(h, "/v1/offline", "", "Bearer "+k.read).Body.Bytes(), &state)
+	revision := 0
 	send := func(id int, text string) string {
-		body := fmt.Sprintf(`{"instance":%q,"commandId":"ac963548-e3e5-4a8c-a419-d2801535fb%02d","expectedRevision":0,"text":%q}`, state.Instance, id, text)
+		body := fmt.Sprintf(`{"instance":%q,"commandId":"ac963548-e3e5-4a8c-a419-d2801535fb%02d","expectedRevision":%d,"text":%q}`, state.Instance, id, revision, text)
 		return tabletResponse(t, h, "/v1/voice", k.write, body, 200)
 	}
 	const start = "Could you start the robot vacuum, please?"
@@ -185,6 +213,40 @@ func TestVoiceVacuum(t *testing.T) {
 	send(40, "confirm vacuum")
 	if len(actions) != 0 {
 		t.Fatal("replayed or revoked request executed")
+	}
+	if reply := send(50, "watch TV"); !strings.Contains(reply, "TV") {
+		t.Fatal(reply)
+	}
+	revision = 1
+	if reply := send(51, "Vacuum after meals please"); !strings.Contains(reply, "Vacuum after meals") || !strings.Contains(reply, "confirm vacuum") || len(actions) != 0 {
+		t.Fatal(reply)
+	}
+	send(52, "confirm vacuum")
+	if len(actions) != 1 || <-actions != "vacuum_shortcut" {
+		t.Fatal("missing shortcut")
+	}
+	if reply := send(53, "Get Rover to clean up after meals please"); !strings.Contains(reply, "mop") || strings.Contains(reply, "timer is running") {
+		t.Fatal(reply)
+	}
+	send(54, "confirm vacuum")
+	if reply := send(55, "vacuum unknown"); strings.Contains(reply, "timer is running") {
+		t.Fatal(reply)
+	}
+	if reply := send(56, "How much battery does Rover have?"); !strings.Contains(reply, "Robot accepted") || len(actions) != 1 || <-actions != "vacuum_status" {
+		t.Fatal(reply)
+	}
+	for i, text := range []string{"Clean the bathroom please", "Ask Rover to clean the bathroom"} {
+		if reply := send(60+i, text); !strings.Contains(reply, "Robot accepted") || len(actions) != 1 || <-actions != "vacuum_control" {
+			t.Fatal(reply)
+		}
+	}
+	send(62, "Clean the bathroom and change settings")
+	send(63, "confirm vacuum")
+	if len(actions) != 0 {
+		t.Fatal("implicit room request allowed a settings change")
+	}
+	if reply := send(57, "check timer"); !strings.Contains(reply, "TV") {
+		t.Fatal(reply)
 	}
 }
 
