@@ -132,3 +132,11 @@ Legacy deployments can still supply both `ROUTINE_GOOGLE_CALENDAR_ID` and `ROUTI
 - The planner keeps up to 128 selections. The journal retains previous versions after removal. A stored selection contains a calendar-scoped key, times, kind, follow preference and chosen label. The display receives the resolved times and chosen label. A label can still disclose information if the parent enters it.
 
 The Google adapter has been tested with simulated replies. No live account or NAS deployment was used.
+
+## Private tablet updates
+
+An allowed parent can open **/tablet-update** on the private clock origin to download the current Android package. The first installation needs this browser download or the private GitHub release. Future paired installs can fetch updates in the app. No GitHub credentials belong on the tablets or the NAS.
+
+Publish from the signing Mac with the Android repository's `tools/publish_tablet_update.py --origin https://HOST.TAILNET.ts.net:8445` using Python 3. It verifies the release locally before upload. The private parent route accepts a same-origin POST with APK content type, known length up to 32 MiB, X-Clock-Version and X-Clock-SHA256. A new upload replaces the previous download. Keep the parent identity and host trusted. The server checks the transfer digest, not the signing certificate. Use the verified publisher for every upload.
+
+The server stores one private file next to the database with a .apk suffix and a metadata header. Use the HTTP endpoint to retrieve an installable APK. A tablet read credential permits GET /v1/update and GET /v1/update.apk only for update access. The app checks version, package identity, release flag and signing certificate before offering an update. The clock can continue without an update if the server has no file.
