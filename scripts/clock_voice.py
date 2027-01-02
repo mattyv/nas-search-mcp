@@ -1,4 +1,4 @@
-"""Private loopback adapter between Routine Clock and the user's CLI sessions.
+"""Private loopback adapter between Routine Clock and the user's CLI sessions or Claude API.
 
 Use Python 3.8+ as a dedicated unprivileged user. No shell commands or writable
 clock storage are available to the interpreter. Decisions and retries belong
@@ -34,9 +34,16 @@ CLAUDE_PRESETS = {
     "sonnet-medium": ("sonnet", "medium"),
     "opus": ("opus", "low"),
 }
+CLAUDE_API_PRESETS = {
+    "api-haiku": ("claude-haiku-5-5", "low"),
+    "api-sonnet-medium": ("claude-sonnet-5-6", "medium"),
+}
+API_SECONDS = 10
+CURL = "/usr/bin/curl"
+KEY_FORMAT = re.compile(r"sk-ant-[A-Za-z0-9_-]{16,505}")
 MODELS = {
     "codex": ("gpt-6-luna", "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"),
-    "claude": tuple(CLAUDE_PRESETS),
+    "claude": tuple(CLAUDE_PRESETS) + tuple(CLAUDE_API_PRESETS),
 }
 PROVIDERS = tuple(MODELS)
 CODEX_URL = "https://auth.openai.com/codex/device"
@@ -132,6 +139,8 @@ class Worker:
         if path == "/interpret":
             return self.interpret(provider, request["text"], request["activity"], "vacuum" in request, request.get("vocabulary"),
                                   model=request.get("model"))
+        if path in KEY_FIELDS:
+            return key_request(path, request.get("key"))
         if path == "/warm":
             return self.warm(provider, request.get("model"))
         return self.login(path, provider, request["actor"], request.get("code"))
@@ -145,6 +154,8 @@ class Worker:
         prompt = json.dumps(data)
         if provider == "claude":
             instructions = VACUUM_POLICY if vacuum else POLICY
+            if model in CLAUDE_API_PRESETS:
+                return api_intent(self.directory.name, model, instructions, prompt, vacuum)
             alias, effort = CLAUDE_PRESETS[model]
             args = [*CLAUDE_ARGS, "--model", alias, "--effort", effort, "--system-prompt", instructions]
             with self.spawn(provider, args) as cli:
@@ -163,6 +174,8 @@ class Worker:
         return self.codex
 
     def warm(self, provider, model=None):
+        if provider == "claude" and model in CLAUDE_API_PRESETS:
+            return key_request("/key/status")
         deadline = time.monotonic() + LOGIN_SECONDS
         state = self.status(provider, deadline)
         if provider == "codex" and state["state"] == "connected":
@@ -341,6 +354,113 @@ def parse_intent(text, vacuum=False):
     return intent
 
 
+# The key and proxy are private to the worker. Neither is a voice setting.
+def private_directory():
+    folder = Path.home() / ".routine-clock"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        raise ValueError
+    return folder
+
+
+def require_private_file(info):
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+            stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
+        raise ValueError
+
+
+def private_value(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as stream:
+        require_private_file(os.fstat(fd))
+        value = stream.read(MAX_BODY + 1)
+        if len(value) > MAX_BODY:
+            raise ValueError
+        return value.decode("ascii").rstrip("\r\n")
+
+
+def replace_key(path, key):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as target:
+        temp = Path(target.name)
+        try:
+            target.write(key.encode("ascii"))
+            target.flush()
+            os.fsync(target.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def api_key():
+    key = private_value(private_directory() / "anthropic.key")
+    if key is not None and not KEY_FORMAT.fullmatch(key):
+        raise ValueError
+    return key
+
+
+def key_request(path, key=None):
+    if path != "/key/status":
+        destination = private_directory() / "anthropic.key"
+        try:
+            require_private_file(destination.lstat())
+        except FileNotFoundError:
+            pass
+        if path == "/key/save":
+            replace_key(destination, key)
+        elif path == "/key/remove":
+            destination.unlink(missing_ok=True)
+    return {"state": "connected" if api_key() else "disconnected"}
+
+
+# Direct Messages API boundary. Pass secrets and the transcript over stdin.
+def api_config(body):
+    key = api_key()
+    if not key:
+        raise ValueError
+    config = ['header = "x-api-key: ' + key + '"', 'data = ' + json.dumps(json.dumps(body))]
+    proxy = private_value(private_directory() / "anthropic.proxy")
+    if proxy is not None:
+        if not re.fullmatch(r'http://[A-Za-z0-9._~%:+@!$&()*,-]+/?', proxy):
+            raise ValueError
+        config.append("proxy = " + json.dumps(proxy))
+    return "\n".join(config) + "\n"
+
+
+def post_messages(directory, body):
+    config = api_config(body)
+    deadline = time.monotonic() + API_SECONDS + 1
+    command = [CURL, "-q", "--config", "-", "--silent", "--max-time", str(API_SECONDS),
+               "--max-filesize", str(MAX_OUTPUT), "--header", "anthropic-version: 2023-06-01",
+               "--header", "Content-Type: application/json", "--write-out", r"\n%{http_code}",
+               "https://api.anthropic.com/v1/messages"]
+    with CLI(command, directory, False) as client:
+        output = client.complete(deadline, config, check=False)
+        if client.process.returncode == 28:
+            raise TimeoutError
+        data, _, status = output.rpartition(b"\n")
+        if not client.successful() or status != b"200":
+            raise ValueError
+        return json.loads(data, object_pairs_hook=unique_object)
+
+
+def api_intent(directory, preset, instructions, prompt, vacuum):
+    model, effort = CLAUDE_API_PRESETS[preset]
+    body = dict(model=model, output_config=dict(effort=effort), max_tokens=512, system=instructions,
+                messages=[dict(role="user", content=prompt)])
+    reply = post_messages(directory, body)
+    if reply["type"] != "message" or reply["stop_reason"] != "end_turn":
+        raise ValueError
+    blocks = reply["content"]
+    if not isinstance(blocks, list) or any(b["type"] not in ("text", "thinking", "redacted_thinking") for b in blocks):
+        raise ValueError
+    text, = (b["text"] for b in blocks if b["type"] == "text")
+    return parse_intent(text, vacuum)
+
+
 def claude_response(output, vacuum=False):
     reply = json.loads(output)
     if reply.get("type") != "result" or reply.get("is_error") is not False:
@@ -505,7 +625,13 @@ class CLI:
 
 
 # HTTP boundary. Use one synchronous worker for this memory-constrained NAS.
+KEY_FIELDS = {
+    "/key/save": {"provider", "key"},
+    "/key/status": {"provider"},
+    "/key/remove": {"provider"},
+}
 FIELDS = {
+    **KEY_FIELDS,
     "/interpret": {"provider", "activity", "text"},
     "/warm": {"provider"},
     "/login/start": {"provider", "actor"},
@@ -547,6 +673,10 @@ def decode(path, body):
     if set(request) != fields:
         raise ValueError
     if request["provider"] not in PROVIDERS:
+        raise ValueError
+    if path in KEY_FIELDS and request["provider"] != "claude":
+        raise ValueError
+    if "key" in request and not KEY_FORMAT.fullmatch(request["key"]):
         raise ValueError
     if "model" in request and request["model"] not in MODELS[request["provider"]]:
         raise ValueError

@@ -47,3 +47,9 @@ func RobotBattery(text string) bool { return core.Companion_Default___.RobotBatt
 func VoiceModel(provider, codex, claude string) string {
 	return dafny.SequenceVerbatimString(core.Companion_Default___.VoiceModel(str(provider), str(codex), str(claude)), false)
 }
+
+func VoiceUsesAPI(model string) bool { return core.Companion_Default___.VoiceUsesAPI(str(model)) }
+
+func VoiceNeedsKey(enabled bool, primary string, fallback bool, claude string) bool {
+	return core.Companion_Default___.VoiceNeedsKey(enabled, str(primary), fallback, str(claude))
+}

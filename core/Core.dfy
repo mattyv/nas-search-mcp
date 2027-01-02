@@ -10,10 +10,19 @@ module Core {
     ensures VoiceProvider(p) <==> p == "codex" || p == "claude"
   { p in {"codex","claude"} }
 
+  predicate VoiceUsesAPI(model:string)
+    ensures VoiceUsesAPI(model) <==> model == "api-sonnet-medium" || model == "api-haiku"
+  { model in {"api-sonnet-medium","api-haiku"} }
+
+  predicate VoiceNeedsKey(enabled:bool, primary:string, fallback:bool, claude:string)
+    ensures VoiceNeedsKey(enabled, primary, fallback, claude) <==>
+      enabled && (primary == "claude" || fallback) && VoiceUsesAPI(claude)
+  { enabled && (primary == "claude" || fallback) && VoiceUsesAPI(claude) }
+
   predicate ValidVoiceModel(provider:string, model:string)
   {
     (provider == "codex" && model in {"gpt-6-luna","gpt-6-sol","gpt-6-astra","gpt-6.1-sol","gpt-6.1-terra"}) ||
-    (provider == "claude" && model in {"haiku","sonnet","sonnet-medium","opus"})
+    (provider == "claude" && (VoiceUsesAPI(model) || model in {"haiku","sonnet","sonnet-medium","opus"}))
   }
 
   function VoiceModel(provider:string, codex:string, claude:string): (model:string)
