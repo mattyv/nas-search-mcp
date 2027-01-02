@@ -167,3 +167,12 @@ func TestPlannerSchoolRule(t *testing.T) {
 	}
 	c.check(t, "routine_week", "{}", `"revision":3`)
 }
+
+func TestUntimedStoriesMCP(t *testing.T) {
+	c := openPlanner(t)
+	c.check(t, "routine_template", `{"action":"save","expected":0,"name":"Bedtime","steps":[{"name":"Get dressed","minutes":5},{"name":"Stories","minutes":0}]}`, `"status":"applied"`)
+	c.check(t, "routine_schedule", `{"action":"save","expected":1,"index":-1,"template":"Bedtime","mask":127,"end_minute":1160}`, `"status":"applied"`)
+	c.check(t, "routine_week", "{}", `"minutes":0`)
+	c.check(t, "routine_week", "{}", `"untimed":true`)
+	c.check(t, "routine_week", "{}", `"start_minute":1160`)
+}

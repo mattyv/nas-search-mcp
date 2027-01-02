@@ -41,7 +41,7 @@ func TestCalendarTimedOverrideAndPrivacy(t *testing.T) {
 	f.choose(visit, "", "invalid")
 	f.choose(visit, "Swim", "applied")
 	d := f.week().Days[0]
-	if len(d.Steps) != 5 || d.Steps[1] != (Slot{"Swim", 435, 440}) || d.Steps[2].Name != "Get dressed" {
+	if len(d.Steps) != 5 || d.Steps[1] != (Slot{"Swim", 435, 440, false}) || d.Steps[2].Name != "Get dressed" {
 		t.Fatal(d)
 	}
 	var doc []byte
@@ -83,7 +83,7 @@ func TestCalendarAllDayAndCrossMidnight(t *testing.T) {
 	f.choose(off, "", "applied")
 	f.choose(late, "Travel", "applied")
 	w := f.week()
-	if len(w.Days[0].Steps) != 1 || w.Days[0].Steps[0] != (Slot{"Travel", 1430, 1440}) || len(w.Days[1].Steps) != 1 || w.Days[1].Steps[0] != (Slot{"Travel", 0, 5}) || len(w.Days[2].Steps) != 3 {
+	if len(w.Days[0].Steps) != 1 || w.Days[0].Steps[0] != (Slot{"Travel", 1430, 1440, false}) || len(w.Days[1].Steps) != 1 || w.Days[1].Steps[0] != (Slot{"Travel", 0, 5, false}) || len(w.Days[2].Steps) != 3 {
 		t.Fatal(w)
 	}
 	f.addRule(Rule{Date: "2027-01-04"}, "applied")

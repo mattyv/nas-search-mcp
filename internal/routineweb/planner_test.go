@@ -251,3 +251,43 @@ func TestPlannerExistingTemplateValidationPreservesHiddenRows(t *testing.T) {
 		t.Fatal("invalid edit reached store")
 	}
 }
+
+func TestUntimedTemplateEditor(t *testing.T) {
+	h, _ := plannerHandler(t)
+	body := response(t, h, planRequest(nil), 200)
+	contains(t, body, `name="minutes" min="0"`, "Enter 0", "5 minutes", "without a countdown")
+}
+
+func TestUntimedStoriesPlanner(t *testing.T) {
+	now := time.Date(2026, 12, 30, 6, 0, 0, 0, hongKong)
+	store, err := routine.Open(filepath.Join(t.TempDir(), "planner.db"), func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	h, err := New(store, origin, parents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{
+		"revision=0&action=template&template=Bedtime&step=Get+dressed&minutes=5&step=Stories&minutes=0",
+		"revision=1&action=rule&index=-1&template=Bedtime&day=4&time=19:20",
+	} {
+		form, err := url.ParseQuery(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response(t, h, planRequest(form), 303)
+	}
+	contains(t, response(t, h, planRequest(nil), 200), `value="0" aria-label="Minutes"`, "7:15 PM – 7:20 PM", "7:20 PM · Untimed")
+	now = time.Date(2026, 12, 30, 19, 18, 0, 0, hongKong)
+	contains(t, response(t, h, request(parents[0], nil), 200), "Stories <span>Untimed", "2 min left")
+	now = now.Add(3 * time.Minute)
+	body := response(t, h, request(parents[0], nil), 200)
+	contains(t, body, "Stories", "Untimed")
+	if strings.Contains(body, "min left") || strings.Contains(body, "Ends ") {
+		t.Fatal("untimed step shows a deadline")
+	}
+	now = now.Add(4 * time.Minute)
+	contains(t, response(t, h, request(parents[0], nil), 200), "No activity running")
+}

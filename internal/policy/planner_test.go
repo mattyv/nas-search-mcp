@@ -75,3 +75,35 @@ func TestPlanActivation(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayRoutine(t *testing.T) {
+	for _, c := range []struct {
+		end                 int
+		steps, starts, ends []int
+	}{
+		{1160, []int{5, 5, 0}, []int{1150, 1155, 1160}, []int{1155, 1160, 1165}},
+		{1160, []int{5, 0, 5}, []int{1145, 1150, 1155}, []int{1150, 1155, 1160}},
+		{1430, []int{0, 0}, []int{1430, 1435}, []int{1435, 1440}},
+		{465, []int{15, 20, 2}, []int{428, 443, 463}, []int{443, 463, 465}},
+		{1436, []int{5, 0}, nil, nil},
+		{4, []int{5, 0}, nil, nil},
+		{-1, []int{0}, nil, nil},
+		{math.MaxInt, []int{0}, nil, nil},
+	} {
+		starts, ends, ok := PrepareDisplayRoutine(c.end, c.steps)
+		if ok != (c.starts != nil) || !slices.Equal(starts, c.starts) || !slices.Equal(ends, c.ends) {
+			t.Errorf("end %d steps %v got %v %v %t", c.end, c.steps, starts, ends, ok)
+		}
+	}
+	for _, c := range []struct {
+		steps []int
+		want  bool
+	}{
+		{[]int{0}, true}, {[]int{1435, 0}, true}, {[]int{1436, 0}, false},
+		{[]int{-1}, false}, {nil, false}, {make([]int, 13), false},
+	} {
+		if ValidDisplayTemplate(c.steps) != c.want {
+			t.Errorf("template %v", c.steps)
+		}
+	}
+}

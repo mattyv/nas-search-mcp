@@ -24,7 +24,7 @@ func TestOfflineMorning(t *testing.T) {
 	if w.Until != midnight+7*dayMinutes*60000 || w.PlanRevision != 2 || len(w.Slots) != 15 || w.State.Revision != 1 {
 		t.Fatal(w)
 	}
-	want := []OfflineSlot{{"Get dressed", start, start + 15*60000}, {"Breakfast", start + 15*60000, start + 35*60000}, {"Brush teeth", start + 35*60000, start + 37*60000}}
+	want := []OfflineSlot{{"Get dressed", start, start + 15*60000, false}, {"Breakfast", start + 15*60000, start + 35*60000, false}, {"Brush teeth", start + 35*60000, start + 37*60000, false}}
 	if !reflect.DeepEqual(w.Slots[:3], want) {
 		t.Fatal(w)
 	}
@@ -46,7 +46,7 @@ func TestOfflineManualQueueRestoresScheduledDeadline(t *testing.T) {
 	queue.Plan = Plan{Name: "Extra", Deadline: f.now + 180000}
 	f.apply(queue, "applied")
 	w := f.offline()
-	want := []OfflineSlot{{"Play", f.now, f.now + 60000}, {"Extra", f.now + 60000, f.now + 180000}, {"Get dressed", f.now + 180000, f.now + 11*60000}}
+	want := []OfflineSlot{{"Play", f.now, f.now + 60000, false}, {"Extra", f.now + 60000, f.now + 180000, false}, {"Get dressed", f.now + 180000, f.now + 11*60000, false}}
 	if len(w.Slots) < 3 || !reflect.DeepEqual(w.Slots[:3], want) {
 		t.Fatal(w)
 	}

@@ -35,6 +35,7 @@ type Day struct {
 type Slot struct {
 	Name       string
 	Start, End int
+	Untimed    bool `json:",omitempty"`
 }
 type PlanChange struct {
 	Event         CalendarEvent

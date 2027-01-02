@@ -122,11 +122,7 @@ func (v *voiceService) process(ctx context.Context, s voiceSettings, entry *voic
 	switch action {
 	case "query":
 		entry.Outcome = "Time check"
-		if state.Current == nil {
-			return "No timer is running.", 200
-		}
-		_, mins := policy.Countdown(state.Now, state.Current.Ends)
-		return fmt.Sprintf("%s left for %s.", minuteWords(int64(mins)), state.Current.Plan.Name), 200
+		return spokenTime(state), 200
 	case "start":
 		if strings.IndexFunc(intent.Name, unicode.IsControl) >= 0 {
 			return "Please say the activity and time again.", 200
@@ -170,4 +166,15 @@ func (entry *voiceEntry) receipt(action, reply string, apply func() (routine.Res
 	default:
 		return "", 409
 	}
+}
+
+func spokenTime(state routine.State) string {
+	if state.Current == nil {
+		return "No timer is running."
+	}
+	if state.Current.Plan.Untimed {
+		return state.Current.Plan.Name + " has no timer."
+	}
+	_, mins := policy.Countdown(state.Now, state.Current.Ends)
+	return fmt.Sprintf("%s left for %s.", minuteWords(int64(mins)), state.Current.Plan.Name)
 }

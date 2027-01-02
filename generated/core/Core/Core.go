@@ -1289,6 +1289,90 @@ func (_static *CompanionStruct_Default___) PrepareRoutine(endMinute _dafny.Int, 
 	}
 	return ok, starts
 }
+func (_static *CompanionStruct_Default___) DisplayMinutes(steps _dafny.Sequence) _dafny.Sequence {
+	return _dafny.SeqCreate((_dafny.IntOfUint32((steps).Cardinality())).Uint32(), func(coer0 func(_dafny.Int) _dafny.Int) func(_dafny.Int) interface{} {
+		return func(arg0 _dafny.Int) interface{} {
+			return coer0(arg0)
+		}
+	}((func(_0_steps _dafny.Sequence) func(_dafny.Int) _dafny.Int {
+		return func(_1_i _dafny.Int) _dafny.Int {
+			return (func() _dafny.Int {
+				if ((_0_steps).Select((_1_i).Uint32()).(_dafny.Int)).Sign() == 0 {
+					return Companion_Default___.CueMinutes()
+				}
+				return (_0_steps).Select((_1_i).Uint32()).(_dafny.Int)
+			})()
+		}
+	})(steps)))
+}
+func (_static *CompanionStruct_Default___) TimedPrefix(steps _dafny.Sequence) _dafny.Int {
+	goto TAIL_CALL_START
+TAIL_CALL_START:
+	if ((_dafny.IntOfUint32((steps).Cardinality())).Sign() == 0) || (((steps).Select(((_dafny.IntOfUint32((steps).Cardinality())).Minus(_dafny.One)).Uint32()).(_dafny.Int)).Sign() != 0) {
+		return _dafny.IntOfUint32((steps).Cardinality())
+	} else {
+		var _in0 _dafny.Sequence = (steps).Take(((_dafny.IntOfUint32((steps).Cardinality())).Minus(_dafny.One)).Uint32())
+		_ = _in0
+		steps = _in0
+		goto TAIL_CALL_START
+	}
+}
+func (_static *CompanionStruct_Default___) ValidDisplayTemplate(steps _dafny.Sequence) bool {
+	return Companion_Default___.PrepFits(_dafny.IntOfInt64(1440), Companion_Default___.DisplayMinutes(steps))
+}
+func (_static *CompanionStruct_Default___) DisplayEnd(endMinute _dafny.Int, steps _dafny.Sequence) _dafny.Int {
+	return (endMinute).Plus((Companion_Default___.CueMinutes()).Times((_dafny.IntOfUint32((steps).Cardinality())).Minus(Companion_Default___.TimedPrefix(steps))))
+}
+func (_static *CompanionStruct_Default___) PrepareDisplayRoutine(endMinute _dafny.Int, steps _dafny.Sequence) (bool, _dafny.Sequence, _dafny.Sequence) {
+	var ok bool = false
+	_ = ok
+	var starts _dafny.Sequence = _dafny.EmptySeq
+	_ = starts
+	var ends _dafny.Sequence = _dafny.EmptySeq
+	_ = ends
+	if !(((endMinute).Sign() != -1) && ((endMinute).Cmp(_dafny.IntOfInt64(1440)) <= 0)) {
+		var _rhs0 bool = false
+		_ = _rhs0
+		var _rhs1 _dafny.Sequence = _dafny.SeqOf()
+		_ = _rhs1
+		var _rhs2 _dafny.Sequence = _dafny.SeqOf()
+		_ = _rhs2
+		ok = _rhs0
+		starts = _rhs1
+		ends = _rhs2
+		return ok, starts, ends
+	}
+	var _0_lengths _dafny.Sequence
+	_ = _0_lengths
+	_0_lengths = Companion_Default___.DisplayMinutes(steps)
+	var _1_finish _dafny.Int
+	_ = _1_finish
+	_1_finish = Companion_Default___.DisplayEnd(endMinute, steps)
+	var _out0 bool
+	_ = _out0
+	var _out1 _dafny.Sequence
+	_ = _out1
+	_out0, _out1 = Companion_Default___.PrepareRoutine(_1_finish, _0_lengths)
+	ok = _out0
+	starts = _out1
+	if !(ok) {
+		var _rhs3 bool = false
+		_ = _rhs3
+		var _rhs4 _dafny.Sequence = _dafny.SeqOf()
+		_ = _rhs4
+		var _rhs5 _dafny.Sequence = _dafny.SeqOf()
+		_ = _rhs5
+		ok = _rhs3
+		starts = _rhs4
+		ends = _rhs5
+		return ok, starts, ends
+	}
+	var _2_boundaries _dafny.Sequence
+	_ = _2_boundaries
+	_2_boundaries = _dafny.Companion_Sequence_.Concatenate(starts, _dafny.SeqOf(_1_finish))
+	ends = (_2_boundaries).Drop(1)
+	return ok, starts, ends
+}
 func (_static *CompanionStruct_Default___) PlanActivation(current bool, scheduled bool, same bool) _dafny.Sequence {
 	if !(current) {
 		return _dafny.UnicodeSeqOfUtf8Bytes("apply")
@@ -1394,6 +1478,9 @@ func (_static *CompanionStruct_Default___) VacuumWorkingStates() _dafny.Sequence
 }
 func (_static *CompanionStruct_Default___) VacuumDoneStates() _dafny.Sequence {
 	return _dafny.SeqOf(_dafny.UnicodeSeqOfUtf8Bytes("charging"), _dafny.UnicodeSeqOfUtf8Bytes("charging_completed"), _dafny.UnicodeSeqOfUtf8Bytes("idle"), _dafny.UnicodeSeqOfUtf8Bytes("drying"), _dafny.UnicodeSeqOfUtf8Bytes("sleeping"))
+}
+func (_static *CompanionStruct_Default___) CueMinutes() _dafny.Int {
+	return _dafny.IntOfInt64(5)
 }
 func (_static *CompanionStruct_Default___) CalendarMinuteMs() _dafny.Int {
 	return _dafny.IntOfInt64(60000)

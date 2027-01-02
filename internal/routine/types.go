@@ -19,6 +19,7 @@ type Plan struct {
 	Name     string
 	Duration int64
 	Deadline int64
+	Untimed  bool `json:",omitempty"`
 }
 
 type Command struct {

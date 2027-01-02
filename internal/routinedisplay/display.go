@@ -60,8 +60,9 @@ type display struct {
 }
 
 type activity struct {
-	Name string `json:"name"`
-	Ends int64  `json:"endsMs"`
+	Name    string `json:"name"`
+	Ends    int64  `json:"endsMs"`
+	Untimed bool   `json:"untimed,omitempty"`
 }
 
 func writeSnapshot(w http.ResponseWriter, r *http.Request, store Reader) {
@@ -72,7 +73,7 @@ func writeSnapshot(w http.ResponseWriter, r *http.Request, store Reader) {
 	}
 	output := display{Version: 1, Revision: state.Revision, Now: state.Now}
 	if current := state.Current; current != nil {
-		output.Current = &activity{Name: current.Plan.Name, Ends: current.Ends}
+		output.Current = &activity{Name: current.Plan.Name, Ends: current.Ends, Untimed: current.Plan.Untimed}
 	}
 	if len(state.Queue) > 0 {
 		output.Next = &state.Queue[0].Name

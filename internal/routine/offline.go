@@ -17,6 +17,7 @@ type OfflineWeek struct {
 type OfflineSlot struct {
 	Name       string
 	Start, End int64
+	Untimed    bool `json:",omitempty"`
 }
 
 // Read both revisions under the same writer lock as a normal display poll.
@@ -77,7 +78,7 @@ func (h *snapshot) forecast(p planner) (OfflineWeek, error) {
 
 func (w *OfflineWeek) appendActivity(a *Activity) int64 {
 	end := min(a.Ends, w.Until)
-	w.Slots = append(w.Slots, OfflineSlot{a.Plan.Name, a.Started, end})
+	w.Slots = append(w.Slots, OfflineSlot{Name: a.Plan.Name, Start: a.Started, End: end, Untimed: a.Plan.Untimed})
 	return end
 }
 
@@ -102,7 +103,8 @@ func (w *OfflineWeek) appendScheduled(p planner, date time.Time, start, end int6
 	}
 	for _, s := range segments {
 		if s.Source.ID != 0 {
-			w.Slots = append(w.Slots, OfflineSlot{d.Steps[s.Source.ID-1].Name, s.Start, s.End})
+			step := d.Steps[s.Source.ID-1]
+			w.Slots = append(w.Slots, OfflineSlot{Name: step.Name, Start: s.Start, End: s.End, Untimed: step.Untimed})
 		}
 	}
 	return nil

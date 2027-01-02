@@ -212,7 +212,7 @@ func (p planner) valid() bool {
 				return false
 			}
 		}
-		if _, ok := t.starts(dayMinutes); !ok {
+		if !policy.ValidDisplayTemplate(t.lengths()) {
 			return false
 		}
 	}
