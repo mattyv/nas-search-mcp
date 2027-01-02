@@ -1,4 +1,4 @@
-{{define "plan"}}{{.Name}} <span>{{if .Deadline}}{{stamp .Deadline}}{{else}}{{minutes .Duration}} min{{end}}</span>{{end -}}
+{{define "plan"}}{{.Name}} <span>{{if .Untimed}}Untimed{{else if .Deadline}}{{stamp .Deadline}}{{else}}{{minutes .Duration}} min{{end}}</span>{{end -}}
 <!doctype html>
 <html lang="en">
 <head>
@@ -39,8 +39,8 @@ button{flex:auto}
 <section>
 <p>As of {{stamp .Now}} · Hong Kong</p>
 {{with .Current}}
-<div class="row"><h2 class="current">{{.Plan.Name}}</h2><strong>{{remaining $.Now .Ends}} min left</strong></div>
-<p>Started by {{.Actor}} at {{clock .Started}}<br>Ends {{stamp .Ends}}</p>
+<div class="row"><h2 class="current">{{.Plan.Name}}</h2><strong>{{if .Plan.Untimed}}Untimed{{else}}{{remaining $.Now .Ends}} min left{{end}}</strong></div>
+<p>Started by {{.Actor}} at {{clock .Started}}{{if not .Plan.Untimed}}<br>Ends {{stamp .Ends}}{{end}}</p>
 {{else}}<h2>No activity running</h2>{{end}}
 {{if .Queue}}<div><h2>Up next</h2><ol>{{range .Queue}}<li>{{template "plan" .}}</li>{{end}}</ol></div>{{end}}
 </section>

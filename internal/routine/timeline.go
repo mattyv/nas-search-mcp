@@ -19,12 +19,12 @@ func hongKongDay(now int64) time.Time {
 // both sides of the base interval intact. A blank full-day entry masks the day.
 type timeline struct {
 	entries []policy.RoutineInterval
-	names   []string
+	slots   []Slot
 }
 
 func (t *timeline) add(slot Slot, priority policy.RoutinePriority) {
-	t.names = append(t.names, slot.Name)
-	t.entries = append(t.entries, policy.RoutineInterval{ID: int64(len(t.names)), Start: int64(slot.Start), End: int64(slot.End), Priority: priority})
+	t.slots = append(t.slots, slot)
+	t.entries = append(t.entries, policy.RoutineInterval{ID: int64(len(t.slots)), Start: int64(slot.Start), End: int64(slot.End), Priority: priority})
 }
 
 func (t timeline) resolve() ([]Slot, bool) {
@@ -38,10 +38,12 @@ func (t timeline) resolve() ([]Slot, bool) {
 	var result []Slot
 	for _, part := range segments {
 		id := part.Source.ID
-		if id == 0 || t.names[id-1] == "" {
+		if id == 0 || t.slots[id-1].Name == "" {
 			continue
 		}
-		result = append(result, Slot{Name: t.names[id-1], Start: int(part.Start), End: int(part.End)})
+		slot := t.slots[id-1]
+		slot.Start, slot.End = int(part.Start), int(part.End)
+		result = append(result, slot)
 	}
 	return result, true
 }
@@ -72,12 +74,12 @@ func (p planner) expand(weekday int, date string) (Day, bool) {
 		if !ok {
 			return Day{}, false
 		}
-		starts, ok := template.starts(rule.End)
+		starts, ends, ok := policy.PrepareDisplayRoutine(rule.End, template.lengths())
 		if !ok {
 			return Day{}, false
 		}
 		for i, step := range template.Steps {
-			t.add(Slot{Name: step.Name, Start: starts[i], End: starts[i] + step.Minutes}, priority)
+			t.add(Slot{Name: step.Name, Start: starts[i], End: ends[i], Untimed: step.Minutes == 0}, priority)
 		}
 	}
 	var ok bool
@@ -85,12 +87,12 @@ func (p planner) expand(weekday int, date string) (Day, bool) {
 	return d, ok
 }
 
-func (t Template) starts(end int) ([]int, bool) {
+func (t Template) lengths() []int {
 	lengths := make([]int, len(t.Steps))
 	for i, s := range t.Steps {
 		lengths[i] = s.Minutes
 	}
-	return policy.PrepareRoutine(end, lengths)
+	return lengths
 }
 
 func (p planner) week(now int64) (Week, error) {
@@ -125,12 +127,12 @@ func (p planner) at(now int64) (*Activity, *Plan, error) {
 		return nil, nil, nil
 	}
 	instant := func(m int) int64 { return date.Add(time.Duration(m) * time.Minute).UnixMilli() }
-	plan := Plan{Name: active.Name, Deadline: instant(active.End)}
+	plan := Plan{Name: active.Name, Deadline: instant(active.End), Untimed: active.Untimed}
 	current := begin(plan, "Weekly planner", instant(active.Start))
 	var next *Plan
 	if active.End < len(minutes) {
 		if n := minutes[active.End]; n != nil {
-			next = &Plan{Name: n.Name, Deadline: instant(n.End)}
+			next = &Plan{Name: n.Name, Deadline: instant(n.End), Untimed: n.Untimed}
 		}
 	}
 	return current, next, nil

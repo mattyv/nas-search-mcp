@@ -83,3 +83,25 @@ func TestNoPartialOfflineSnapshot(t *testing.T) {
 		t.Fatal("partial snapshot returned")
 	}
 }
+
+func TestStoriesDisplayWindow(t *testing.T) {
+	store, now := fixture(t)
+	monday := time.Date(2027, 1, 4, 0, 0, 0, 0, time.FixedZone("HKT", 8*3600))
+	*now = monday.Add(18 * time.Hour)
+	for i, edit := range []routine.PlanChange{
+		{Action: "template", Template: routine.Template{Name: "Bedtime", Steps: []routine.Step{{Name: "Get dressed", Minutes: 5}, {Name: "Stories", Minutes: 0}}}},
+		{Action: "rule", Index: -1, Rule: routine.Rule{Template: "Bedtime", Mask: 1, End: 1160}},
+	} {
+		edit.Actor = "parent@example.invalid"
+		edit.Expected = int64(i)
+		if status, err := store.ChangePlan(t.Context(), edit); err != nil || status != "applied" {
+			t.Fatalf("edit %d %s %v", i, status, err)
+		}
+	}
+	*now = monday.Add(1160 * time.Minute)
+	online := check(t, New(store, token), request(bearer), 200)
+	cached := check(t, Offline(store, token, "session"), offlineRequest(bearer), 200)
+	if strings.Count(online, `"untimed":true`) != 1 || strings.Count(cached, `"untimed":true`) != 2 || !strings.Contains(cached, fmt.Sprintf(`"endsMs":%d`, now.Add(5*time.Minute).UnixMilli())) {
+		t.Fatalf("missing display-only flag or window: %s %s", online, cached)
+	}
+}

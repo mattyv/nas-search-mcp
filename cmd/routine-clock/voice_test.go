@@ -347,3 +347,10 @@ func TestVoiceSlowProvider(t *testing.T) {
 	check(v, "action=test&provider=codex", "application/x-www-form-urlencoded", 22*time.Second)
 	check(v.tablet("home", "test"), `{"instance":"home","commandId":"ac963548-e3e5-4a8c-a419-d2801535fb01","expectedRevision":0,"text":"stop"}`, "application/json", 44*time.Second)
 }
+
+func TestVoiceUntimedStories(t *testing.T) {
+	state := routine.State{Current: &routine.Activity{Plan: routine.Plan{Name: "Stories", Untimed: true}, Ends: 300000}}
+	if got := spokenTime(state); got != "Stories has no timer." {
+		t.Fatal(got)
+	}
+}

@@ -35,3 +35,13 @@ func prepMinutes(starts dafny.Sequence) []int {
 	}
 	return minutes
 }
+
+// PrepareDisplayRoutine includes display-only intervals in the resolved day.
+func PrepareDisplayRoutine(end int, lengths []int) ([]int, []int, bool) {
+	ok, starts, ends := core.Companion_Default___.PrepareDisplayRoutine(dafny.IntOf(end), intSeq(lengths))
+	return prepMinutes(starts), prepMinutes(ends), ok
+}
+
+func ValidDisplayTemplate(lengths []int) bool {
+	return core.Companion_Default___.ValidDisplayTemplate(intSeq(lengths))
+}

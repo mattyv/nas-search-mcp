@@ -50,9 +50,10 @@ type offlineResponse struct {
 }
 
 type offlineSlot struct {
-	Name  string `json:"name"`
-	Start int64  `json:"startMs"`
-	End   int64  `json:"endsMs"`
+	Name    string `json:"name"`
+	Start   int64  `json:"startMs"`
+	End     int64  `json:"endsMs"`
+	Untimed bool   `json:"untimed,omitempty"`
 }
 
 func writeOffline(w http.ResponseWriter, r *http.Request, store OfflineReader, instance string) {
@@ -81,13 +82,13 @@ func offlineView(week routine.OfflineWeek, instance string) offlineResponse {
 		Slots: make([]offlineSlot, len(week.Slots)),
 	}
 	if current := state.Current; current != nil {
-		response.Current = &activity{Name: current.Plan.Name, Ends: current.Ends}
+		response.Current = &activity{Name: current.Plan.Name, Ends: current.Ends, Untimed: current.Plan.Untimed}
 	}
 	if len(state.Queue) > 0 {
 		response.Next = &state.Queue[0].Name
 	}
 	for i, s := range week.Slots {
-		response.Slots[i] = offlineSlot{Name: s.Name, Start: s.Start, End: s.End}
+		response.Slots[i] = offlineSlot{Name: s.Name, Start: s.Start, End: s.End, Untimed: s.Untimed}
 	}
 	return response
 }

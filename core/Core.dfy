@@ -1757,6 +1757,81 @@ module Core {
     }
   }
 
+  // A zero is a display cue. A trailing run begins at the rule's
+  // deadline, so appending stories never shifts the preceding routine.
+  const CueMinutes := 5
+
+  function DisplayMinutes(steps: seq<int>): (lengths: seq<int>)
+    ensures |lengths| == |steps|
+    ensures forall i | 0 <= i < |steps| :: lengths[i] == (if steps[i] == 0 then 5 else steps[i])
+  { seq(|steps|, i requires 0 <= i < |steps| => if steps[i] == 0 then CueMinutes else steps[i]) }
+
+  function TimedPrefix(steps: seq<int>): (n: nat)
+    ensures n <= |steps|
+    ensures n > 0 ==> steps[n - 1] != 0
+    ensures forall i | n <= i < |steps| :: steps[i] == 0
+    decreases |steps|
+  {
+    if |steps| == 0 || steps[|steps|-1] != 0 then |steps|
+    else TimedPrefix(steps[..|steps|-1])
+  }
+
+  predicate ValidDisplayTemplate(steps: seq<int>)
+    ensures ValidDisplayTemplate(steps) <==> PrepFits(1440, DisplayMinutes(steps))
+  { PrepFits(1440, DisplayMinutes(steps)) }
+
+  function DisplayEnd(endMinute: int, steps: seq<int>): int
+  { endMinute + CueMinutes * (|steps| - TimedPrefix(steps)) }
+
+  lemma PrepStepAt(starts: seq<int>, lengths: seq<int>, finish: int, i: int)
+    requires 0 <= i < |starts| == |lengths| && ValidPrepStarts(starts, lengths, finish)
+    ensures 0 <= starts[i] < finish
+    ensures starts[i] + lengths[i] == (if i+1 == |lengths| then finish else starts[i+1])
+  {}
+
+  method PrepareDisplayRoutine(endMinute: int, steps: seq<int>)
+      returns (ok: bool, starts: seq<int>, ends: seq<int>)
+    ensures ok <==> 0 <= endMinute <= 1440 && PrepFits(DisplayEnd(endMinute, steps), DisplayMinutes(steps))
+    ensures !ok ==> starts == [] && ends == []
+    ensures ok ==> |starts| == |ends| == |steps|
+    ensures ok ==> forall i | 0 <= i < |steps| ::
+      0 <= starts[i] < ends[i] <= 1440 &&
+      ends[i] - starts[i] == (if steps[i] == 0 then 5 else steps[i]) &&
+      (i+1 < |steps| ==> ends[i] == starts[i+1])
+    ensures ok && TimedPrefix(steps) > 0 ==> ends[TimedPrefix(steps)-1] == endMinute
+    ensures ok && TimedPrefix(steps) < |steps| ==> starts[TimedPrefix(steps)] == endMinute
+  {
+    if !(0 <= endMinute <= 1440) { return false, [], []; }
+    var lengths := DisplayMinutes(steps);
+    var finish := DisplayEnd(endMinute, steps);
+    ok, starts := PrepareRoutine(finish, lengths);
+    if !ok { return false, [], []; }
+    assert ValidPrepStarts(starts, lengths, finish);
+    var boundaries := starts + [finish];
+    ends := boundaries[1..];
+    forall i | 0 <= i < |steps|
+      ensures 0 <= starts[i] < ends[i] <= 1440 &&
+        ends[i] - starts[i] == (if steps[i] == 0 then 5 else steps[i]) &&
+        (i+1 < |steps| ==> ends[i] == starts[i+1])
+    {
+      assert ends[i] == boundaries[i+1];
+      assert lengths[i] > 0;
+      PrepStepAt(starts, lengths, finish, i);
+    }
+    ghost var n := TimedPrefix(steps);
+    ghost var k := |steps|;
+    while k > n
+      invariant n <= k <= |steps|
+      invariant boundaries[k] == endMinute + CueMinutes * (k - n)
+    {
+      assert steps[k-1] == 0;
+      assert ends[k-1] == boundaries[k];
+      assert starts[k-1] == boundaries[k-1];
+      k := k - 1;
+    }
+    assert boundaries[n] == endMinute;
+  }
+
   function PlanActivation(current: bool, scheduled: bool, same: bool): (result: string)
     ensures result == "manual" <==> current && !scheduled
     ensures result == "active" <==> current && scheduled && !same

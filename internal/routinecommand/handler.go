@@ -126,7 +126,7 @@ func (p *tablet) review(w http.ResponseWriter, r *http.Request) {
 	}
 	reply := reviewState{Version: 1, Instance: p.instance, Revision: state.Revision, Now: state.Now}
 	if current := state.Current; current != nil {
-		reply.Current = &activity{Name: current.Plan.Name, Actor: current.Actor, Started: current.Started, Ends: current.Ends}
+		reply.Current = &activity{Name: current.Plan.Name, Actor: current.Actor, Started: current.Started, Ends: current.Ends, Untimed: current.Plan.Untimed}
 	}
 	send(w, reply)
 }
@@ -148,6 +148,7 @@ type activity struct {
 	Actor   string `json:"actor"`
 	Started int64  `json:"startedMs"`
 	Ends    int64  `json:"endsMs"`
+	Untimed bool   `json:"untimed,omitempty"`
 }
 
 func send(w http.ResponseWriter, v any) {

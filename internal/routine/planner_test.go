@@ -51,7 +51,7 @@ func TestWeekUsesLocalDatesAndPersists(t *testing.T) {
 	if len(w.Days) != 7 || w.Days[0].Date != "2027-01-04" || w.Days[6].Date != "2027-01-10" {
 		t.Fatal(w)
 	}
-	expected := []Slot{{"Get dressed", 430, 445}, {"Breakfast", 445, 465}, {"Brush teeth", 465, 467}}
+	expected := []Slot{{"Get dressed", 430, 445, false}, {"Breakfast", 445, 465, false}, {"Brush teeth", 465, 467, false}}
 	for i, day := range w.Days {
 		if i < 5 && !reflect.DeepEqual(day.Steps, expected) {
 			t.Fatal(day)
@@ -75,7 +75,7 @@ func TestDatedOverlapAndDayOff(t *testing.T) {
 	if len(w.Days[1].Steps) != 0 || len(w.Days[2].Steps) != 3 {
 		t.Fatal(w.Days)
 	}
-	if got := w.Days[0].Steps; len(got) != 5 || got[1] != (Slot{"Pack", 435, 440}) || got[2] != (Slot{"Get dressed", 440, 445}) {
+	if got := w.Days[0].Steps; len(got) != 5 || got[1] != (Slot{"Pack", 435, 440, false}) || got[2] != (Slot{"Get dressed", 440, 445, false}) {
 		t.Fatal(got)
 	}
 	f.change(PlanChange{Action: "delete-rule", Index: 1, Expected: w.Revision}, "applied")
