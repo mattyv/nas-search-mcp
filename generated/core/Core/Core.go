@@ -56,8 +56,14 @@ func (_static *CompanionStruct_Default___) ProtectPlannedSteps(device _dafny.Seq
 func (_static *CompanionStruct_Default___) VoiceProvider(p _dafny.Sequence) bool {
 	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("codex"), _dafny.UnicodeSeqOfUtf8Bytes("claude"))).Contains(p)
 }
+func (_static *CompanionStruct_Default___) VoiceUsesAPI(model _dafny.Sequence) bool {
+	return (_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("api-sonnet-medium"), _dafny.UnicodeSeqOfUtf8Bytes("api-haiku"))).Contains(model)
+}
+func (_static *CompanionStruct_Default___) VoiceNeedsKey(enabled bool, primary _dafny.Sequence, fallback bool, claude _dafny.Sequence) bool {
+	return ((enabled) && ((_dafny.Companion_Sequence_.Equal(primary, _dafny.UnicodeSeqOfUtf8Bytes("claude"))) || (fallback))) && (Companion_Default___.VoiceUsesAPI(claude))
+}
 func (_static *CompanionStruct_Default___) ValidVoiceModel(provider _dafny.Sequence, model _dafny.Sequence) bool {
-	return ((_dafny.Companion_Sequence_.Equal(provider, _dafny.UnicodeSeqOfUtf8Bytes("codex"))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("gpt-6-luna"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6-sol"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6-astra"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6.1-sol"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6.1-terra"))).Contains(model))) || ((_dafny.Companion_Sequence_.Equal(provider, _dafny.UnicodeSeqOfUtf8Bytes("claude"))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("haiku"), _dafny.UnicodeSeqOfUtf8Bytes("sonnet"), _dafny.UnicodeSeqOfUtf8Bytes("sonnet-medium"), _dafny.UnicodeSeqOfUtf8Bytes("opus"))).Contains(model)))
+	return ((_dafny.Companion_Sequence_.Equal(provider, _dafny.UnicodeSeqOfUtf8Bytes("codex"))) && ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("gpt-6-luna"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6-sol"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6-astra"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6.1-sol"), _dafny.UnicodeSeqOfUtf8Bytes("gpt-6.1-terra"))).Contains(model))) || ((_dafny.Companion_Sequence_.Equal(provider, _dafny.UnicodeSeqOfUtf8Bytes("claude"))) && ((Companion_Default___.VoiceUsesAPI(model)) || ((_dafny.SetOf(_dafny.UnicodeSeqOfUtf8Bytes("haiku"), _dafny.UnicodeSeqOfUtf8Bytes("sonnet"), _dafny.UnicodeSeqOfUtf8Bytes("sonnet-medium"), _dafny.UnicodeSeqOfUtf8Bytes("opus"))).Contains(model))))
 }
 func (_static *CompanionStruct_Default___) VoiceModel(provider _dafny.Sequence, codex _dafny.Sequence, claude _dafny.Sequence) _dafny.Sequence {
 	var _0_requested _dafny.Sequence = (func() _dafny.Sequence {

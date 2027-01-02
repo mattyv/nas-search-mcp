@@ -87,6 +87,27 @@ for line in sys.stdin:
 """
 
 
+API_SECRET = "sk-ant-" + "demo" * 12
+FAKE_CURL = r"""
+import json, os, sys
+from pathlib import Path
+root = Path(sys.argv[0]).parent
+assert sys.argv[1:4] == ["-q", "--config", "-"]
+assert sys.argv[-1] == "https://api.anthropic.com/v1/messages"
+assert "--location" not in sys.argv and "-L" not in sys.argv
+config = sys.stdin.read()
+for secret in ["sk-ant-" + "demo"*12, "user:private", "Five more minutes"]:
+    assert secret not in repr(sys.argv) + repr(dict(os.environ))
+assert "x-api-key: sk-ant-" + "demo"*12 in config
+request = json.loads(json.loads(next(s[len("data = "):] for s in config.splitlines() if s.startswith("data = "))))
+(root / "record").write_text(json.dumps(request) + "\n" + json.dumps("user:private" in config))
+status = int((root / "status").read_text()) if (root / "status").exists() else 200
+if status == 28: sys.exit(28)
+print((root / "response").read_text())
+print(status, end="")
+"""
+
+
 class VoiceTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -120,6 +141,125 @@ class VoiceTests(unittest.TestCase):
 
     def record(self):
         return [json.loads(line) for line in (self.root / "record").read_text().splitlines()]
+
+    def api_setup(self):
+        for replacement in [patch.object(voice.Path, "home", return_value=self.root),
+                            patch.object(voice, "CURL", str(self.root / "curl"), create=True)]:
+            replacement.start()
+            self.addCleanup(replacement.stop)
+        return self.root / ".routine-clock" / "anthropic.key"
+
+    def test_api_storage(self):
+        key = self.api_setup()
+        provider = {"provider": "claude"}
+        save = dict(provider, key=API_SECRET)
+        warm = dict(provider, model="api-sonnet-medium")
+        self.assertEqual(self.post("/key/status", provider), {"state": "disconnected"})
+        self.post("/key/save", save, token="wrong", status=401)
+        for bad in ["", "malformed", "sk-ant-short", API_SECRET + '"', API_SECRET + "\n"]:
+            self.post("/key/save", dict(provider, key=bad), status=400)
+        self.post("/key/save", dict(save, provider="codex"), status=400)
+        self.post("/key/status", save, status=400)
+        self.post("/warm", dict(warm, key=API_SECRET), status=400)
+        self.post("/interpret", dict(REQUEST, **warm), status=502)
+        self.assertEqual(self.post("/warm", warm), {"state": "disconnected"})
+        self.assertFalse(key.exists())
+        self.assertEqual(self.post("/key/save", save), {"state": "connected"})
+        self.assertEqual(key.parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(key.read_text().strip(), API_SECRET)
+        self.assertEqual(self.post("/key/status", provider), {"state": "connected"})
+        self.assertEqual(self.post("/warm", warm), {"state": "connected"})
+        with patch.object(os, "replace", side_effect=PermissionError):
+            self.assertEqual(self.post("/key/save", dict(save, key=API_SECRET + "1")), voice.ERROR)
+        self.assertEqual(list(key.parent.iterdir()), [key])
+        self.assertEqual(key.read_text().strip(), API_SECRET)
+        self.post("/key/save", dict(save, key=API_SECRET + "2"))
+        self.assertEqual(key.read_text().strip(), API_SECRET + "2")
+        for _ in range(2):
+            self.assertEqual(self.post("/key/remove", provider), {"state": "disconnected"})
+        self.assertFalse(key.exists())
+        self.assertFalse((self.root / "record").exists())
+
+    def test_api_unsafe_paths(self):
+        key = self.api_setup()
+        other = self.root / "other"
+        other.mkdir(mode=0o700)
+        key.parent.symlink_to(other)
+        provider = {"provider": "claude"}
+        save = dict(provider, key=API_SECRET)
+        self.assertEqual(self.post("/key/save", save), voice.ERROR)
+        key.parent.unlink()
+        key.parent.mkdir(mode=0o700)
+        target = other / "target"
+        target.write_text(API_SECRET)
+        target.chmod(0o600)
+        key.symlink_to(target)
+        for path in ("/key/status", "/key/save", "/key/remove"):
+            self.assertEqual(self.post(path, save if path == "/key/save" else provider), voice.ERROR)
+        self.assertTrue(key.is_symlink())
+        key.unlink()
+        self.post("/key/save", save)
+        key.chmod(0o644)
+        self.assertEqual(self.post("/key/status", provider), voice.ERROR)
+        key.chmod(0o600)
+        key.parent.chmod(0o755)
+        self.assertEqual(self.post("/key/status", provider), voice.ERROR)
+
+    def fake_api(self):
+        key = self.api_setup()
+        self.post("/key/save", {"provider": "claude", "key": API_SECRET})
+        exe = self.root / "curl"
+        exe.write_text("#!" + sys.executable + "\n" + FAKE_CURL)
+        exe.chmod(0o700)
+        return key.with_name("anthropic.proxy")
+
+    def api_reply(self, intent):
+        data = dict(type="message", stop_reason="end_turn", content=[dict(type="text", text=json.dumps(intent))])
+        (self.root / "response").write_text(json.dumps(data))
+        return data
+
+    def test_api_model(self):
+        proxy = self.fake_api()
+        self.api_reply(EXPECTED)
+        req = dict(REQUEST, provider="claude", model="api-sonnet-medium")
+        self.assertEqual(self.post("/interpret", req), EXPECTED)
+        body, used_proxy = self.record()
+        self.assertFalse(used_proxy)
+        self.assertEqual(body["model"], "claude-sonnet-5-6")
+        self.assertEqual(body["output_config"], {"effort": "medium"})
+        self.assertEqual(body["system"], voice.POLICY)
+        self.assertNotIn("tools", body)
+        self.assertEqual(json.loads(body["messages"][0]["content"]), dict(text=req["text"], activity=req["activity"]))
+        self.assertNotIn(API_SECRET, repr(body))
+        proxy.write_text("http://user:private@127.0.0.1:8888\n")
+        proxy.chmod(0o600)
+        intent = dict(action="vacuum", name="", minutes=0, tool="vacuum_rooms", args={})
+        self.api_reply(intent)
+        vocabulary = dict(name="Robot", rooms=["Hall"], shortcuts=[])
+        req = dict(req, model="api-haiku", vocabulary=json.dumps(vocabulary), vacuum="on")
+        self.assertEqual(self.post("/interpret", req), intent)
+        body, used_proxy = self.record()
+        self.assertTrue(used_proxy)
+        self.assertEqual(body["model"], "claude-haiku-5-5")
+        self.assertEqual(body["output_config"], {"effort": "low"})
+        self.assertEqual(body["system"], voice.VACUUM_POLICY)
+        self.assertEqual(json.loads(body["messages"][0]["content"])["vocabulary"], vocabulary)
+        proxy.chmod(0o644)
+        self.post("/interpret", req, status=502)
+
+    def test_api_errors(self):
+        self.fake_api()
+        req = dict(REQUEST, provider="claude", model="api-haiku")
+        data = self.api_reply(EXPECTED)
+        for change in [dict(stop_reason="max_tokens"), dict(content=data["content"] + [dict(type="tool_use")]),
+                       dict(content=[dict(type="text", text='{"action":"query"}')])]:
+            (self.root / "response").write_text(json.dumps(dict(data, **change)))
+            self.assertEqual(self.post("/interpret", req, status=502), voice.ERROR)
+        self.api_reply(EXPECTED)
+        for code, status in [(301, 502), (401, 502), (429, 502), (28, 504)]:
+            (self.root / "status").write_text(str(code))
+            self.assertEqual(self.post("/interpret", req, status=status), voice.ERROR)
 
     def test_deny_unauthenticated_no_logs(self):
         with contextlib.redirect_stderr(io.StringIO()) as logs:

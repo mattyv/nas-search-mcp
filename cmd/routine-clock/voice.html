@@ -44,19 +44,35 @@ code{display:block;font-size:1.5rem;padding:.5rem 0}fieldset{border:0;padding:0;
 <option value="gpt-6.1-terra" {{if eq .CodexModel "gpt-6.1-terra"}}selected{{end}}>GPT-6.1 Terra</option>
 </select></label>
 <label>Claude model<select name="claudeModel">
+<optgroup label="Claude API · separately billed">
+<option value="api-sonnet-medium" {{if eq .ClaudeModel "api-sonnet-medium"}}selected{{end}}>Sonnet 5.6 · Medium · API</option>
+<option value="api-haiku" {{if eq .ClaudeModel "api-haiku"}}selected{{end}}>Haiku 5.5 · Low · API</option>
+</optgroup><optgroup label="Claude Code">
 <option value="haiku" {{if eq .ClaudeModel "haiku"}}selected{{end}}>Haiku</option>
 <option value="sonnet" {{if eq .ClaudeModel "sonnet"}}selected{{end}}>Sonnet · Low</option>
 <option value="sonnet-medium" {{if eq .ClaudeModel "sonnet-medium"}}selected{{end}}>Sonnet · Medium</option>
-<option value="opus" {{if eq .ClaudeModel "opus"}}selected{{end}}>Opus</option>
+<option value="opus" {{if eq .ClaudeModel "opus"}}selected{{end}}>Opus</option></optgroup>
 </select></label>
-<p>Models use low effort unless you choose Sonnet Medium. Stronger models may take longer and use more of your allowance. Save your choices before testing.</p>
+<p>Models use low effort unless marked Medium. For direct API access, <a href="#api">save your key</a> first. Stronger models may take longer and use more of your allowance. Save your choices before testing.</p>
 <label><input type="checkbox" name="fallback" {{if .Fallback}}checked{{end}}>Try the other provider if the first fails</label>
 <label><input type="checkbox" name="vacuum" {{if .Vacuum}}checked{{end}}>Allow vacuum cleaning and docking</label>
 <label><input type="checkbox" name="fullVacuum" {{if .FullVacuum}}checked{{end}}>Also allow full vacuum control</label>
 <p>With both switches on, anyone using either tablet can control the vacuum, including settings, maps and child lock. For example, ask “Vacuum the kitchen twice” or “How much battery does the robot have?” For changes such as deleting maps, listen to the details and say “Confirm vacuum” within 30 seconds. No PIN is required.</p>
 <p>Android converts speech to text and may use an online recognition service. The NAS sends the words and current activity to the selected provider. With full vacuum control, vacuum requests can also include the robot, room and shortcut names. Fallback allows both providers to receive them. Both parents can read the last 30 transcripts in <a href="#history">Recent requests</a>. Your account usage limits apply.</p>
 <button class="primary" name="action" value="save">Save settings</button></fieldset></form></section>
-<p>Sign in with a household account. Signing in again changes the NAS account used by both tablets. Tests use a sample request and leave the clock alone.</p>
+<section id="api"><h2>Claude API key</h2>
+<p>API requests use your Claude Console credit. Both tablets share this key through the NAS. Either parent can replace or remove it. The clock never displays the saved key.</p>
+<form action="/voice" method="post" autocomplete="off">
+<input type="hidden" name="provider" value="claude">
+<label>New workspace key<input type="password" name="apiKey" maxlength="512" autocomplete="off" spellcheck="false" required></label>
+<button name="action" value="keySave">Save API key</button></form>
+<form action="/voice" method="post">
+<input type="hidden" name="provider" value="claude">
+<label><input type="checkbox" name="confirm">I understand removal stops API access for both tablets</label>
+<div class="row"><button name="action" value="keyStatus">Check stored key</button>
+<button name="action" value="keyRemove">Remove API key</button></div></form>
+</section>
+<p>Sign in with a household account for CLI models only. Signing in again changes the NAS account used by both tablets. Test timer uses the saved model, including a billable request for API models. No timer starts.</p>
 {{template "account" "codex"}}{{template "account" "claude"}}
 <section id="history"><h2>Recent requests</h2>
 <p>The last 30 requests show what Android heard and how the NAS responded. Both parents can see these transcripts. No audio is stored. Times are in Hong Kong time.</p>

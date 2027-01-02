@@ -70,6 +70,11 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 		if s.Enabled && !page.Ready {
 			return 503
 		}
+		if policy.VoiceNeedsKey(s.Enabled, s.Provider, s.Fallback, s.ClaudeModel) {
+			if status := v.requireClaudeKey(r.Context(), page); status != http.StatusOK {
+				return status
+			}
+		}
 		if err := v.save(s); err != nil {
 			page.Message = "Settings could not be saved."
 			return 503
@@ -85,6 +90,9 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 	if !page.Ready {
 		return 503
 	}
+	if strings.HasPrefix(action, "key") {
+		return v.keyAction(r, page, action, provider)
+	}
 	if action == "test" {
 		start := time.Now()
 		entry := &voiceEntry{Started: start, Source: "Parent test", Transcript: "Set a TV timer for twenty minutes.", Outcome: "Test failed"}
@@ -92,6 +100,9 @@ func (v *voiceService) adminAction(w http.ResponseWriter, r *http.Request, page 
 		reply, err := v.interpret(r.Context(), provider, entry, "")
 		if err != nil {
 			page.Message = "No response. Check the provider sign-in."
+			if policy.VoiceUsesAPI(v.current().model(provider)) {
+				page.Message = "The API test failed. Check the key, account credits and recent requests."
+			}
 			return 503
 		}
 		if reply.Action != "start" || reply.Minutes != 20 || reply.Name != "TV time" {
